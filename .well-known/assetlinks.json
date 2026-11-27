@@ -1,12 +1,8 @@
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "io.github.fatihtest.chillpix.twa",
-      "sha256_cert_fingerprints": [
-        "REPLACE_WITH_SHA256_FROM_PWABUILDER_OR_PLAY_CONSOLE"
-      ]
-    }
-  }
-]
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.fatihtest.twa",
+        "sha256_cert_fingerprints": ["9B:A5:AA:5F:58:90:C8:FF:68:55:43:70:FC:39:BD:BD:A7:59:4E:21:8E:F5:EF:96:CA:3B:57:A5:92:D5:B6:9A"]
+      }
+    }]
