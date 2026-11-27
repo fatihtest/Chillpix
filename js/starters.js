@@ -542,5 +542,176 @@ const StarterPacks = (() => {
     ];
   }
 
-  return { CATEGORIES, getAllStarterPuzzles };
+  const MYSTERY_PACKS = [
+    {
+      id: 'pack_space',
+      title: '🚀 Space Odyssey',
+      desc: 'Unlock cosmic puzzles one launch at a time!',
+      puzzleIds: ['pack_space_1', 'pack_space_2', 'pack_space_3', 'pack_space_4'],
+    },
+    {
+      id: 'pack_arcade',
+      title: '🕹️ Retro Arcade',
+      desc: 'Beat each level to reveal the next gaming treasure.',
+      puzzleIds: ['pack_arcade_1', 'pack_arcade_2', 'pack_arcade_3', 'pack_arcade_4'],
+    },
+    {
+      id: 'pack_food',
+      title: '🍔 Fast Food Feast',
+      desc: 'Unlock delicious snacks course by course.',
+      puzzleIds: ['pack_food_1', 'pack_food_2', 'pack_food_3', 'pack_food_4'],
+    },
+    {
+      id: 'pack_pets',
+      title: '🐾 Cozy Pets',
+      desc: 'Collect adorable pixelated companions!',
+      puzzleIds: ['pack_pets_1', 'pack_pets_2', 'pack_pets_3', 'pack_pets_4'],
+    },
+  ];
+
+  function buildPackPuzzle(id, title, category, packId, bg, drawFn) {
+    const c = document.createElement('canvas');
+    c.width = 200;
+    c.height = 200;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 200, 200);
+    drawFn(ctx);
+    const pz = PuzzleEngine.createPixelPuzzleFromCanvas(c, {
+      id,
+      title,
+      source: 'pack',
+      difficulty: 'simple',
+      contrastPct: 8,
+      skipBackground: false,
+    });
+    pz.category = category;
+    pz.packId = packId;
+    return pz;
+  }
+
+  function getMysteryPackPuzzles() {
+    const specs = [
+      // Space Odyssey
+      ['pack_space_1', 'Orbital Probe', 'space', 'pack_space', '#0f172a', (ctx) => {
+        ctx.fillStyle = '#fde047';
+        for (const [x, y] of [[25,30],[165,40],[40,160],[170,150]]) { ctx.fillRect(x, y, 8, 8); }
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(72, 66, 56, 68);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(20, 82, 46, 36); ctx.fillRect(134, 82, 46, 36);
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(100, 56, 22, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(100, 100, 16, 0, Math.PI * 2); ctx.fill();
+      }],
+      ['pack_space_2', 'Ringed Saturn', 'space', 'pack_space', '#1e1b4b', (ctx) => {
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(100, 100, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.fillRect(62, 86, 76, 12);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.ellipse(100, 104, 78, 22, -0.3, 0, Math.PI * 2); ctx.stroke();
+      }],
+      ['pack_space_3', 'Astro Helmet', 'space', 'pack_space', '#0f172a', (ctx) => {
+        ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(100, 100, 62, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.roundRect(54, 68, 92, 58, 20); ctx.fill();
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(66, 78, 28, 12);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(72, 152, 56, 20);
+      }],
+      ['pack_space_4', 'Starship Cruiser', 'space', 'pack_space', '#090d16', (ctx) => {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.moveTo(100, 26); ctx.lineTo(156, 146); ctx.lineTo(100, 126); ctx.lineTo(44, 146); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(100, 92, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.fillRect(86, 144, 28, 26);
+      }],
+      // Retro Arcade
+      ['pack_arcade_1', 'Pixel Gamepad', 'art', 'pack_arcade', '#1e293b', (ctx) => {
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(30, 66, 140, 74);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(48, 86, 36, 12); ctx.fillRect(60, 74, 12, 36);
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(140, 92, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(118, 110, 11, 0, Math.PI * 2); ctx.fill();
+      }],
+      ['pack_arcade_2', 'Victory Crown', 'art', 'pack_arcade', '#312e81', (ctx) => {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(32, 150); ctx.lineTo(32, 70); ctx.lineTo(70, 108); ctx.lineTo(100, 50);
+        ctx.lineTo(130, 108); ctx.lineTo(168, 70); ctx.lineTo(168, 150); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(100, 122, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(54, 114, 16, 16); ctx.fillRect(130, 114, 16, 16);
+      }],
+      ['pack_arcade_3', 'Ruby Potion', 'art', 'pack_arcade', '#1e1b4b', (ctx) => {
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(84, 34, 32, 20);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(74, 52, 52, 22);
+        ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.arc(100, 122, 48, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fda4af'; ctx.fillRect(72, 98, 16, 26);
+      }],
+      ['pack_arcade_4', 'Arcade Trophy', 'art', 'pack_arcade', '#0f172a', (ctx) => {
+        ctx.fillStyle = '#facc15'; ctx.fillRect(62, 42, 76, 62);
+        ctx.fillRect(44, 52, 18, 36); ctx.fillRect(138, 52, 18, 36);
+        ctx.fillRect(88, 104, 24, 36);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(64, 140, 72, 24);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(88, 58, 24, 24);
+      }],
+      // Fast Food Feast
+      ['pack_food_1', 'Crispy Fries', 'food', 'pack_food', '#fef3c7', (ctx) => {
+        ctx.fillStyle = '#facc15';
+        for (let i = 0; i < 6; i++) ctx.fillRect(50 + i * 17, 36 + (i % 2) * 10, 13, 72);
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.moveTo(42, 90); ctx.lineTo(158, 90); ctx.lineTo(142, 172); ctx.lineTo(58, 172); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(100, 132, 18, 0, Math.PI * 2); ctx.fill();
+      }],
+      ['pack_food_2', 'Glazed Donut', 'food', 'pack_food', '#e0f2fe', (ctx) => {
+        ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(100, 100, 66, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.arc(100, 96, 56, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(100, 100, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(64, 64, 14, 7); ctx.fillRect(122, 118, 14, 7);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(124, 68, 14, 7); ctx.fillRect(60, 120, 14, 7);
+      }],
+      ['pack_food_3', 'Pepperoni Slice', 'food', 'pack_food', '#fff7ed', (ctx) => {
+        ctx.fillStyle = '#d97706'; ctx.fillRect(36, 40, 128, 24);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.moveTo(42, 64); ctx.lineTo(158, 64); ctx.lineTo(100, 176); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        for (const [x, y] of [[82,86],[118,90],[100,126]]) {
+          ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill();
+        }
+      }],
+      ['pack_food_4', 'Crunchy Taco', 'food', 'pack_food', '#fef9c3', (ctx) => {
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(100, 120, 68, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(54, 78, 22, 18); ctx.fillRect(122, 82, 22, 18);
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(100, 144, 72, Math.PI, 0); ctx.fill();
+      }],
+      // Cozy Pets
+      ['pack_pets_1', 'Sleepy Puppy', 'animals', 'pack_pets', '#dcfce7', (ctx) => {
+        ctx.fillStyle = '#92400e'; ctx.fillRect(36, 68, 30, 68); ctx.fillRect(134, 68, 30, 68);
+        ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(100, 102, 48, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(100, 118, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(74, 88, 16, 7); ctx.fillRect(110, 88, 16, 7);
+        ctx.beginPath(); ctx.arc(100, 110, 9, 0, Math.PI * 2); ctx.fill();
+      }],
+      ['pack_pets_2', 'Fluffy Bunny', 'animals', 'pack_pets', '#fce7f3', (ctx) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(62, 28, 24, 68); ctx.fillRect(114, 28, 24, 68);
+        ctx.beginPath(); ctx.arc(100, 116, 48, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(69, 38, 10, 44); ctx.fillRect(121, 38, 10, 44);
+        ctx.beginPath(); ctx.arc(100, 122, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(80, 106, 7, 0, Math.PI * 2); ctx.arc(120, 106, 7, 0, Math.PI * 2); ctx.fill();
+      }],
+      ['pack_pets_3', 'Orange Fox', 'animals', 'pack_pets', '#e0f2fe', (ctx) => {
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath(); ctx.moveTo(46, 72); ctx.lineTo(66, 30); ctx.lineTo(90, 68); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(154, 72); ctx.lineTo(134, 30); ctx.lineTo(110, 68); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(42, 74); ctx.lineTo(158, 74); ctx.lineTo(100, 160); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(56, 100); ctx.lineTo(144, 100); ctx.lineTo(100, 160); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(80, 90, 7, 0, Math.PI * 2); ctx.arc(120, 90, 7, 0, Math.PI * 2); ctx.arc(100, 152, 8, 0, Math.PI * 2); ctx.fill();
+      }],
+      ['pack_pets_4', 'Baby Penguin', 'animals', 'pack_pets', '#cffafe', (ctx) => {
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(100, 108, 52, 62, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(100, 118, 34, 44, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.moveTo(86, 94); ctx.lineTo(114, 94); ctx.lineTo(100, 112); ctx.closePath(); ctx.fill();
+        ctx.fillRect(62, 164, 24, 12); ctx.fillRect(114, 164, 24, 12);
+        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(80, 82, 6, 0, Math.PI * 2); ctx.arc(120, 82, 6, 0, Math.PI * 2); ctx.fill();
+      }],
+    ];
+    return specs.map(([id, title, cat, packId, bg, fn]) => buildPackPuzzle(id, title, cat, packId, bg, fn));
+  }
+
+  return { CATEGORIES, MYSTERY_PACKS, getAllStarterPuzzles, getMysteryPackPuzzles };
 })();

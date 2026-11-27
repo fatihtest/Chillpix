@@ -1,11 +1,12 @@
 """Local server for ChillPix that serves static files and proxies AI image generation (Nano Banana + Pollinations)."""
 
 import base64
+import concurrent.futures
 import http.server
 import json
 import os
 import random
-import socketserver
+import socket
 import threading
 import urllib.error
 import urllib.parse
@@ -122,22 +123,43 @@ class ChromaHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_error(404, "Not found")
 
+    def resolve_aspect_dims(self, prompt, aspect):
+        a = (aspect or "auto").lower()
+        if a == "auto":
+            lp = prompt.lower()
+            tall_words = ("standing", "tall", "tower", "rocket", "giraffe", "tree", "waterfall", "person", "praying", "portrait", "full body")
+            wide_words = ("landscape", "skyline", "sunset", "beach", "mountain", "car", "train", "bridge", "panorama", "ocean", "horizon")
+            if any(w in lp for w in tall_words):
+                a = "portrait"
+            elif any(w in lp for w in wide_words):
+                a = "landscape"
+            else:
+                a = "square"
+        if a == "portrait":
+            return 448, 640, "vertical portrait composition"
+        if a == "landscape":
+            return 640, 448, "wide horizontal landscape composition"
+        return 512, 512, "balanced composition"
+
     def handle_generate(self, query_str):
         params = urllib.parse.parse_qs(query_str)
         prompt = (params.get("prompt") or [""])[0].strip()
         seed = (params.get("seed") or ["42"])[0].strip()
         model_choice = (params.get("model") or ["nanobanana"])[0].strip()
+        aspect = (params.get("aspect") or ["auto"])[0].strip()
 
         if not prompt:
             self.send_error(400, "Missing prompt")
             return
+
+        w, h, comp_hint = self.resolve_aspect_dims(prompt, aspect)
 
         if model_choice in MODEL_CANDIDATES:
             api_key = load_api_key()
             if not api_key:
                 self.send_text_error(400, "No Gemini/Nano Banana API key configured.")
                 return
-            img_bytes, ctype, err = self.generate_with_nano_banana(prompt, model_choice, api_key)
+            img_bytes, ctype, err = self.generate_with_nano_banana(prompt, model_choice, api_key, comp_hint)
             if img_bytes:
                 self.send_image(img_bytes, ctype)
                 return
@@ -145,7 +167,7 @@ class ChromaHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         # Free Pollinations fallback
-        img_bytes, ctype, err = self.generate_with_pollinations(prompt, seed)
+        img_bytes, ctype, err = self.generate_with_pollinations(prompt, seed, w, h, comp_hint)
         if img_bytes:
             self.send_image(img_bytes, ctype)
             return
@@ -259,9 +281,15 @@ class ChromaHandler(http.server.SimpleHTTPRequestHandler):
 
         items = []
         seen_urls = set()
-        for t in topics:
+
+        def _fetch(topic):
             try:
-                hits = self.fetch_wikimedia_topic(t, limit=per_topic)
+                return self.fetch_wikimedia_topic(topic, limit=per_topic)
+            except Exception:
+                return []
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(topics)))) as pool:
+            for hits in pool.map(_fetch, topics):
                 if hits:
                     random.shuffle(hits)
                 for item in hits:
@@ -271,10 +299,8 @@ class ChromaHandler(http.server.SimpleHTTPRequestHandler):
                     items.append(item)
                     if custom_q and len(items) >= count:
                         break
-            except Exception:
-                continue
-            if len(items) >= count:
-                break
+                if len(items) >= count:
+                    break
 
         # Strip remoteUrl from response
         payload = [
@@ -318,9 +344,10 @@ class ChromaHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as exc:
             self.send_text_error(502, f"Failed to fetch image: {exc}")
 
-    def generate_with_nano_banana(self, prompt, model_choice, api_key):
+    def generate_with_nano_banana(self, prompt, model_choice, api_key, comp_hint="balanced composition"):
         styled_prompt = (
-            f"Create a clean, vibrant, centered illustration of: {prompt}. "
+            f"Create a clean, vibrant, {comp_hint} illustration of: {prompt}. "
+            "Keep the entire subject fully inside the frame with clear margin around all edges so nothing sticks out or is cut off. "
             "Use clear shapes, distinct bold colors, simple clean background, and crisp edges "
             "so it looks great when converted to pixel art."
         )
@@ -390,15 +417,15 @@ class ChromaHandler(http.server.SimpleHTTPRequestHandler):
 
         return None, None, last_err
 
-    def generate_with_pollinations(self, prompt, seed):
+    def generate_with_pollinations(self, prompt, seed, width=512, height=512, comp_hint="balanced composition"):
         styled_prompt = (
-            f"{prompt}, cute pixel art sprite, bold clean colors, centered subject, "
-            "simple clean background, high contrast"
+            f"{prompt}, {comp_hint}, entire subject fully inside frame with margin around edges, nothing cut off, "
+            "cute pixel art sprite, bold clean colors, simple clean background, high contrast"
         )
         encoded = urllib.parse.quote(styled_prompt, safe="")
         urls = [
-            f"https://gen.pollinations.ai/image/{encoded}?model=flux&width=512&height=512&seed={urllib.parse.quote(seed)}&nologo=true",
-            f"https://image.pollinations.ai/prompt/{encoded}?width=512&height=512&seed={urllib.parse.quote(seed)}&nologo=true",
+            f"https://gen.pollinations.ai/image/{encoded}?model=flux&width={width}&height={height}&seed={urllib.parse.quote(seed)}&nologo=true",
+            f"https://image.pollinations.ai/prompt/{encoded}?width={width}&height={height}&seed={urllib.parse.quote(seed)}&nologo=true",
         ]
         last_err = "Unknown error"
         for url in urls:
@@ -416,11 +443,34 @@ class ChromaHandler(http.server.SimpleHTTPRequestHandler):
         return None, None, last_err
 
 
+class ThreadingHTTPServerV4(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+class ThreadingHTTPServerV6(http.server.ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+        super().server_bind()
+
+
 if __name__ == "__main__":
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("", PORT), ChromaHandler) as httpd:
-        print(f"ChillPix running at http://localhost:{PORT}")
-        try:
-            httpd.serve_forever()
-        except KeyboardInterrupt:
-            print("\nServer stopped.")
+    servers = [ThreadingHTTPServerV4(("0.0.0.0", PORT), ChromaHandler)]
+    try:
+        servers.append(ThreadingHTTPServerV6(("::", PORT), ChromaHandler))
+    except OSError:
+        pass
+
+    print(f"ChillPix running fast (IPv4 + IPv6 threaded) at http://localhost:{PORT}")
+    for srv in servers[1:]:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        servers[0].serve_forever()
+    except KeyboardInterrupt:
+        for srv in servers:
+            srv.shutdown()
+        print("\nServer stopped.")

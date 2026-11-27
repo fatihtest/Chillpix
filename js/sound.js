@@ -25,11 +25,21 @@ const SoundFX = (() => {
   let lastPopAt = 0;
   let bossMuted = false;
 
-  // Ambient state
-  let ambientMode = 'off'; // 'off' | 'rain' | 'fireplace'
+  // Ambient & Music Beat state
+  const AMBIENT_MODES = ['off', 'rain', 'fireplace', 'lofi_beat', 'chime_beat', 'arcade_beat', 'custom_beat'];
+  const CUSTOM_BEAT_KEY = 'chromanum_custom_beat_v1';
+  const DEFAULT_CUSTOM_BEAT = [
+    [1, 0, 0, 0, 1, 0, 0, 0], // kick
+    [0, 0, 1, 0, 0, 0, 1, 0], // snare
+    [1, 1, 1, 1, 1, 1, 1, 1], // hat
+    [1, 0, 0, 1, 0, 1, 0, 0], // chime
+  ];
+  let ambientMode = 'off';
   let ambientVolume = 0.45;
   let ambientNodes = null;
   let crackleTimer = null;
+  let beatTimer = null;
+  let beatStep = 0;
 
   function ensureRawCtx() {
     if (!ctx) {
@@ -92,12 +102,15 @@ const SoundFX = (() => {
     osc.stop(now + duration + 0.015);
   }
 
-  function pop() {
+  function pop(comboCount = 1) {
     const nowMs = performance.now();
     if (nowMs - lastPopAt < 34) return;
     lastPopAt = nowMs;
 
-    const pNote = PENTATONIC[noteStep % PENTATONIC.length];
+    const c = Math.max(1, Number(comboCount) || 1);
+    const scaleIdx = c > 1 ? (c - 1) % PENTATONIC.length : noteStep % PENTATONIC.length;
+    const octaveBoost = c > 1 ? Math.min(2, 1 + Math.floor((c - 1) / PENTATONIC.length) * 0.25) : 1;
+    const pNote = PENTATONIC[scaleIdx] * octaveBoost;
     noteStep++;
 
     switch (pack) {
@@ -117,7 +130,7 @@ const SoundFX = (() => {
         playTone(pNote * 3, 0.1, 'triangle', 0.04);
         break;
       case 'raindrop': {
-        const base = 560 + (noteStep % 5) * 95;
+        const base = 520 * Math.pow(1.059463, Math.min(18, c > 1 ? c - 1 : noteStep % 5));
         playTone(base, 0.1, 'sine', 0.11, 0, base * 1.45);
         break;
       }
@@ -126,22 +139,25 @@ const SoundFX = (() => {
         playTone(pNote * 0.5, 0.18, 'triangle', 0.08);
         break;
       case 'lofi': {
-        const ln = LOFI_NOTES[noteStep % LOFI_NOTES.length];
+        const lIdx = c > 1 ? (c - 1) % LOFI_NOTES.length : noteStep % LOFI_NOTES.length;
+        const ln = LOFI_NOTES[lIdx] * octaveBoost;
         playTone(ln, 0.26, 'sine', 0.11);
         playTone(ln * 1.25, 0.22, 'triangle', 0.045);
         break;
       }
       case 'arcade':
-        playTone(880 + (noteStep % 4) * 110, 0.09, 'sawtooth', 0.065, 0, 260);
+        playTone(760 * Math.pow(1.059463, Math.min(16, c > 1 ? c - 1 : noteStep % 4)), 0.09, 'sawtooth', 0.065, 0, 260);
         break;
       case 'musicbox':
         playTone(pNote * 2, 0.3, 'sine', 0.1);
         playTone(pNote * 4, 0.15, 'sine', 0.03);
         break;
       case 'pop':
-      default:
-        playTone(500 + Math.random() * 150, 0.075, 'triangle', 0.12);
+      default: {
+        const popFreq = c > 1 ? 420 * Math.pow(1.059463, Math.min(18, c - 1)) : 500 + Math.random() * 150;
+        playTone(popFreq, 0.075, 'triangle', 0.12);
         break;
+      }
     }
   }
 
@@ -207,14 +223,74 @@ const SoundFX = (() => {
       clearTimeout(crackleTimer);
       crackleTimer = null;
     }
+    if (beatTimer) {
+      clearInterval(beatTimer);
+      beatTimer = null;
+    }
     if (ambientNodes) {
       try {
-        ambientNodes.src.stop();
-        ambientNodes.src.disconnect();
+        if (ambientNodes.src) {
+          ambientNodes.src.stop();
+          ambientNodes.src.disconnect();
+        }
         ambientNodes.master.disconnect();
       } catch {}
       ambientNodes = null;
     }
+  }
+
+  function playBeatKick(ac, master, freq = 105, dur = 0.18) {
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + dur);
+    g.gain.setValueAtTime(0.45, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function playBeatHat(ac, master, gainVal = 0.09, dur = 0.04) {
+    const len = Math.max(64, Math.floor(ac.sampleRate * dur));
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 5500;
+    const g = ac.createGain();
+    g.gain.value = gainVal;
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(master);
+    src.start();
+  }
+
+  function playBeatNote(ac, master, freq, dur = 0.65, wave = 'sine', gainVal = 0.14) {
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const lp = ac.createBiquadFilter();
+    const g = ac.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, now);
+    lp.type = 'lowpass';
+    lp.frequency.value = wave === 'square' ? 1400 : 2200;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(master);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
   }
 
   function startAmbientNodes() {
@@ -224,48 +300,104 @@ const SoundFX = (() => {
     const ac = ensureRawCtx();
     if (!ac) return;
 
-    const buf = createPinkNoiseBuffer(ac, 3);
-    const src = ac.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-
     const master = ac.createGain();
-    master.gain.value = ambientVolume * (ambientMode === 'rain' ? 0.42 : 0.36);
+    master.connect(ac.destination);
 
-    if (ambientMode === 'rain') {
-      const lp = ac.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 1800;
+    if (ambientMode === 'rain' || ambientMode === 'fireplace') {
+      const buf = createPinkNoiseBuffer(ac, 3);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      master.gain.value = ambientVolume * (ambientMode === 'rain' ? 0.42 : 0.36);
 
-      const hp = ac.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 260;
+      if (ambientMode === 'rain') {
+        const lp = ac.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 1800;
+        const hp = ac.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 260;
+        src.connect(hp);
+        hp.connect(lp);
+        lp.connect(master);
+        src.start();
+        ambientNodes = { src, master };
+      } else {
+        const lp = ac.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 280;
+        src.connect(lp);
+        lp.connect(master);
+        src.start();
+        ambientNodes = { src, master };
 
-      src.connect(hp);
-      hp.connect(lp);
-      lp.connect(master);
-      master.connect(ac.destination);
-      src.start();
-      ambientNodes = { src, master };
-    } else {
-      // Fireplace: warm low rumble + randomized cozy crackles
-      const lp = ac.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 280;
-
-      src.connect(lp);
-      lp.connect(master);
-      master.connect(ac.destination);
-      src.start();
-      ambientNodes = { src, master };
-
-      const scheduleCrackle = () => {
-        if (bossMuted || ambientMode !== 'fireplace' || !ambientNodes) return;
-        playCrackleBurst(ac, master);
-        crackleTimer = setTimeout(scheduleCrackle, 140 + Math.random() * 520);
-      };
-      crackleTimer = setTimeout(scheduleCrackle, 200);
+        const scheduleCrackle = () => {
+          if (bossMuted || ambientMode !== 'fireplace' || !ambientNodes) return;
+          playCrackleBurst(ac, master);
+          crackleTimer = setTimeout(scheduleCrackle, 140 + Math.random() * 520);
+        };
+        crackleTimer = setTimeout(scheduleCrackle, 200);
+      }
+      return;
     }
+
+    // Music Beats (Lo-Fi, Wind Chimes, 8-Bit Arcade)
+    master.gain.value = ambientVolume * 0.45;
+    ambientNodes = { src: null, master };
+    beatStep = 0;
+
+    const lofiChords = [
+      [220.0, 261.63, 329.63, 392.0],  // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 349.23], // G6
+      [164.81, 196.0, 246.94, 293.66], // Em7
+    ];
+    const arcadeNotes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 349.23];
+
+    const stepMs = ambientMode === 'lofi_beat' ? 400 : ambientMode === 'arcade_beat' ? 230 : ambientMode === 'custom_beat' ? 260 : 480;
+    const runStep = () => {
+      if (bossMuted || !ambientNodes) return;
+      const s = beatStep++;
+      if (ambientMode === 'lofi_beat') {
+        if (s % 8 === 0) {
+          const chord = lofiChords[Math.floor(s / 8) % lofiChords.length];
+          chord.forEach((f, idx) => playBeatNote(ac, master, f, 2.6, idx === 0 ? 'triangle' : 'sine', 0.11));
+        }
+        if (s % 4 === 0 || s % 8 === 5) playBeatKick(ac, master, 100, 0.22);
+        if (s % 4 === 2) playBeatHat(ac, master, 0.12, 0.08);
+        else if (s % 2 === 1) playBeatHat(ac, master, 0.05, 0.035);
+      } else if (ambientMode === 'chime_beat') {
+        if (s % 6 === 0) {
+          const base = PENTATONIC[Math.floor(Math.random() * 4)];
+          playBeatNote(ac, master, base * 0.5, 2.5, 'sine', 0.12);
+        }
+        if (s % 2 === 0 || Math.random() < 0.45) {
+          const n = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
+          playBeatNote(ac, master, n * 2, 1.1, 'sine', 0.09);
+        }
+      } else if (ambientMode === 'arcade_beat') {
+        const n = arcadeNotes[s % arcadeNotes.length];
+        playBeatNote(ac, master, n, 0.18, 'square', 0.055);
+        if (s % 4 === 0) {
+          playBeatNote(ac, master, n * 0.5, 0.25, 'triangle', 0.14);
+          playBeatKick(ac, master, 125, 0.14);
+        }
+        if (s % 4 === 2) playBeatHat(ac, master, 0.09, 0.045);
+      } else if (ambientMode === 'custom_beat') {
+        const grid = getCustomBeat();
+        const col = s % 8;
+        if (grid[0]?.[col]) playBeatKick(ac, master, 108, 0.2);
+        if (grid[1]?.[col]) {
+          playBeatHat(ac, master, 0.13, 0.085);
+          playBeatNote(ac, master, 195, 0.08, 'triangle', 0.12);
+        }
+        if (grid[2]?.[col]) playBeatHat(ac, master, 0.065, 0.035);
+        if (grid[3]?.[col]) playBeatNote(ac, master, PENTATONIC[col % PENTATONIC.length] * 1.5, 0.34, 'sine', 0.13);
+      }
+    };
+
+    runStep();
+    beatTimer = setInterval(runStep, stepMs);
   }
 
   function playCrackleBurst(ac, masterGain) {
@@ -294,7 +426,7 @@ const SoundFX = (() => {
   }
 
   function setAmbientMode(mode) {
-    ambientMode = ['off', 'rain', 'fireplace'].includes(mode) ? mode : 'off';
+    ambientMode = AMBIENT_MODES.includes(mode) ? mode : 'off';
     if (ambientMode === 'off') {
       stopAmbientNodes();
     } else {
@@ -306,12 +438,35 @@ const SoundFX = (() => {
     const n = Number(vol01);
     ambientVolume = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.45;
     if (ambientNodes) {
-      ambientNodes.master.gain.value =
-        ambientVolume * (ambientMode === 'rain' ? 0.42 : 0.36);
+      const scale =
+        ambientMode === 'rain' ? 0.42 : ambientMode === 'fireplace' ? 0.36 : 0.45;
+      ambientNodes.master.gain.value = ambientVolume * scale;
       if (ambientVolume <= 0) stopAmbientNodes();
     } else if (ambientMode !== 'off' && ambientVolume > 0 && !bossMuted) {
       startAmbientNodes();
     }
+  }
+
+  function getCustomBeat() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_BEAT_KEY);
+      if (!raw) return DEFAULT_CUSTOM_BEAT.map((r) => [...r]);
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === 4) {
+        return parsed.map((row, r) =>
+          Array.from({ length: 8 }, (_, c) => (Array.isArray(row) && row[c] ? 1 : 0))
+        );
+      }
+    } catch {}
+    return DEFAULT_CUSTOM_BEAT.map((r) => [...r]);
+  }
+
+  function saveCustomBeat(grid) {
+    const clean = Array.from({ length: 4 }, (_, r) =>
+      Array.from({ length: 8 }, (_, c) => (grid?.[r]?.[c] ? 1 : 0))
+    );
+    localStorage.setItem(CUSTOM_BEAT_KEY, JSON.stringify(clean));
+    return clean;
   }
 
   function ensureAmbientUnlocked() {
@@ -329,6 +484,8 @@ const SoundFX = (() => {
     setBossMuted,
     setAmbientMode,
     setAmbientVolume,
+    getCustomBeat,
+    saveCustomBeat,
     ensureAmbientUnlocked,
     pop,
     bombBlast,

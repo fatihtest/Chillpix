@@ -3,11 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#5b5ce6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>ChillPix — Pixel Color by Number</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-theme="light">
   <div id="custom-bg-layer" class="custom-bg-layer" aria-hidden="true"></div>
+  <canvas id="weather-canvas" class="weather-layer hidden" aria-hidden="true"></canvas>
   <div id="app" class="app-shell">
     <!-- Sidebar (Desktop/Tablet) & Bottom Bar (Mobile) -->
     <nav class="main-nav" aria-label="Primary Navigation">
@@ -36,6 +42,10 @@
           <span class="nav-icon">✏️</span>
           <span class="nav-label">Create Images</span>
         </button>
+        <button class="nav-btn" data-section="trophies">
+          <span class="nav-icon">🏆</span>
+          <span class="nav-label">Trophies</span>
+        </button>
         <button class="nav-btn" data-section="settings">
           <span class="nav-icon">⚙️</span>
           <span class="nav-label">Settings</span>
@@ -53,7 +63,10 @@
             <p class="subtitle">Turn any camera photo, text idea, or drawing into a crisp pixel color-by-number.</p>
           </div>
           <div class="header-actions btn-group">
+            <button id="btn-install-app" class="btn btn-accent hidden" title="Install ChillPix as a standalone app">📲 Install App</button>
+            <button id="btn-surprise-me" class="btn btn-accent">🎲 Surprise Me!</button>
             <button id="btn-home-delete-mode" class="btn btn-secondary">🗑️ Delete</button>
+            <button id="btn-home-lock" class="btn btn-secondary hidden" title="Lock ChillPix with your password">🔒 Lock</button>
             <button id="btn-open-tutorial" class="btn btn-secondary">📖 Tutorial</button>
             <button class="btn btn-primary" data-goto="camera">📷 Snap a Photo</button>
           </div>
@@ -77,6 +90,36 @@
             <span class="stat-value" id="stat-streak">0</span>
             <span class="stat-label">Day Streak 🔥</span>
           </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-level">Lv. 1</span>
+            <span class="stat-label" id="stat-xp-sub">0 / 150 XP</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-screentime">0m</span>
+            <span class="stat-label" id="stat-screentime-sub">Screen Time Today</span>
+          </div>
+        </div>
+
+        <div class="card quests-home-card" id="home-quests-card">
+          <div class="speedrun-home-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span class="card-badge accent">🎯 Daily Mini-Quests</span>
+              <strong id="home-level-badge" style="font-size:13px;">Level 1 Artist (+1 💣 on level up!)</strong>
+            </div>
+            <div class="xp-bar-wrap">
+              <div class="xp-bar"><div id="home-xp-fill" class="xp-bar-fill"></div></div>
+              <span id="home-xp-text" class="subtitle">0 / 150 XP</span>
+            </div>
+          </div>
+          <div id="home-quests-list" class="quests-grid"></div>
+        </div>
+
+        <div class="card heatmap-home-card" id="home-heatmap-card">
+          <div class="speedrun-home-header">
+            <span class="card-badge">📆 35-Day Coloring Heatmap</span>
+            <span id="home-heatmap-summary" class="subtitle">Hover any day to see pixels &amp; minutes colored!</span>
+          </div>
+          <div id="home-heatmap-grid" class="heatmap-grid"></div>
         </div>
 
         <div class="home-grid">
@@ -167,6 +210,7 @@
           <div id="camera-capture-panel" class="card camera-panel">
             <div class="video-frame">
               <video id="camera-video" autoplay playsinline muted></video>
+              <canvas id="camera-mirror-canvas" class="camera-mirror-canvas hidden"></canvas>
               <div id="camera-placeholder" class="camera-placeholder">
                 <span class="placeholder-icon">📷</span>
                 <p id="camera-status-text">Click "Start Camera" to use your webcam or phone camera, or upload any photo.</p>
@@ -176,6 +220,7 @@
             <div class="camera-controls">
               <button id="btn-start-camera" class="btn btn-primary">▶ Start Camera</button>
               <button id="btn-flip-camera" class="btn btn-secondary hidden">🔄 Flip Camera</button>
+              <button id="btn-live-mirror" class="btn btn-secondary hidden">👾 Live Pixel Mirror: OFF</button>
               <button id="btn-snap-photo" class="btn btn-accent hidden">📸 Capture Photo</button>
               <label class="btn btn-secondary file-upload-btn">
                 📁 Upload / Mobile Cam
@@ -242,12 +287,17 @@
             <h1>Images Gallery</h1>
             <p class="subtitle">Choose a starter pixel image or continue coloring your own camera &amp; created artworks.</p>
           </div>
-          <div class="tab-pills" id="images-tabs">
-            <button class="tab-pill active" data-tab="all">All</button>
-            <button class="tab-pill" data-tab="recommended">⭐ Recommended</button>
-            <button class="tab-pill" data-tab="mine">My Pictures</button>
-            <button class="tab-pill" data-tab="starters">Starter Packs</button>
-            <button class="tab-pill" data-tab="completed">Completed</button>
+          <div class="header-actions btn-group" style="flex-wrap:wrap;justify-content:flex-end;">
+            <div class="tab-pills" id="images-tabs">
+              <button class="tab-pill active" data-tab="all">All</button>
+              <button class="tab-pill" data-tab="recommended">⭐ Recommended</button>
+              <button class="tab-pill" data-tab="packs">🎁 Mystery Packs</button>
+              <button class="tab-pill" data-tab="mine">My Pictures</button>
+              <button class="tab-pill" data-tab="starters">Starter Packs</button>
+              <button class="tab-pill" data-tab="completed">Completed</button>
+            </div>
+            <button id="btn-import-puzzle" class="btn btn-small btn-secondary" title="Import a shared .chillpix mystery puzzle file">📦 Import</button>
+            <input id="import-puzzle-input" type="file" accept=".chillpix,.json" class="hidden" />
           </div>
         </header>
 
@@ -262,6 +312,20 @@
             <button id="btn-web-rec-search" class="btn btn-primary">🔍 Find Photos</button>
             <button id="btn-web-rec-shuffle" class="btn btn-secondary">🎲 Fresh Picks</button>
           </div>
+        </div>
+
+        <div id="gallery-filter-bar" class="gallery-filter-bar">
+          <input id="gallery-search-input" type="search" placeholder="🔍 Search puzzles by title or tag..." maxlength="80" />
+          <select id="gallery-album-select" aria-label="Filter by custom tag">
+            <option value="all">🏷️ All Tags / Albums</option>
+          </select>
+          <select id="gallery-sort-select" aria-label="Sort puzzles">
+            <option value="newest">Newest First</option>
+            <option value="progress_desc">Almost Done (%)</option>
+            <option value="size_desc">Largest Grid</option>
+            <option value="size_asc">Smallest Grid</option>
+            <option value="az">Title A–Z</option>
+          </select>
         </div>
 
         <div id="images-category-tabs" class="category-pills"></div>
@@ -326,6 +390,15 @@
                   <option value="detailed">96 × 96 (28 colors)</option>
                 </select>
               </div>
+              <div class="form-group">
+                <label for="ai-aspect-select">Frame Shape</label>
+                <select id="ai-aspect-select">
+                  <option value="auto" selected>Auto (Fit Subject)</option>
+                  <option value="portrait">Vertical (3:4)</option>
+                  <option value="landscape">Horizontal (4:3)</option>
+                  <option value="square">Square (1:1)</option>
+                </select>
+              </div>
               <label class="checkbox-row" style="margin-top: 18px;">
                 <input id="ai-skip-bg" type="checkbox" checked />
                 <span>Skip Background (Subject Only)</span>
@@ -381,6 +454,17 @@
               <button id="doodle-clear" class="btn btn-small btn-secondary">🗑️ Clear</button>
             </div>
           </div>
+          <div class="doodle-stamps-bar" id="doodle-stamps">
+            <span class="subtitle">Stamps:</span>
+            <button class="stamp-btn" data-stamp="cat">🐱 Cat</button>
+            <button class="stamp-btn" data-stamp="star">⭐ Star</button>
+            <button class="stamp-btn" data-stamp="heart">💖 Heart</button>
+            <button class="stamp-btn" data-stamp="moon">🌙 Crescent</button>
+            <button class="stamp-btn" data-stamp="tree">🌲 Tree</button>
+            <button class="stamp-btn" data-stamp="rocket">🚀 Rocket</button>
+            <button class="stamp-btn" data-stamp="flower">🌸 Flower</button>
+            <button class="stamp-btn" data-stamp="crown">👑 Crown</button>
+          </div>
           <div class="create-canvas-wrap">
             <canvas id="doodle-canvas" width="480" height="480"></canvas>
           </div>
@@ -434,6 +518,39 @@
         <div class="settings-list card">
           <div class="setting-item">
             <div>
+              <strong>Default Grid Size</strong>
+              <p>Choose whether to ask for 40×40, 64×64, or 96×96 before starting a new picture, or always use one size.</p>
+            </div>
+            <select id="set-default-grid">
+              <option value="ask">Ask Every Time</option>
+              <option value="simple">40 × 40 (Fast · 14 colors)</option>
+              <option value="medium">64 × 64 (Balanced · 20 colors)</option>
+              <option value="detailed">96 × 96 (Detailed · 28 colors)</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Custom Paintbrush Cursor (10 Styles)</strong>
+              <p>Pick a custom paintbrush, wand, paw, or floating number badge cursor while coloring.</p>
+            </div>
+            <select id="set-cursor-style">
+              <option value="classic_brush">1. 🖌️ Classic Paintbrush</option>
+              <option value="pixel_wand">2. ✨ Pixel Magic Wand</option>
+              <option value="neon_stylus">3. 🖊️ Neon Stylus</option>
+              <option value="spray_can">4. 🎨 Spray Can</option>
+              <option value="crayon">5. 🖍️ Cozy Crayon</option>
+              <option value="fountain_pen">6. 🖋️ Fine Ink Nib</option>
+              <option value="cat_paw">7. 🐾 Cat Paw</option>
+              <option value="rocket">8. 🚀 Pixel Rocket</option>
+              <option value="heart_brush">9. 💖 Heart Brush</option>
+              <option value="number_badge">10. 🔢 Active Number Pill</option>
+              <option value="default">0. ➕ Standard Crosshair</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
               <strong>Coloring Tool Mode</strong>
               <p>Hover to paint just by touching pixels with your mouse, or switch to hold &amp; drag / tap only.</p>
             </div>
@@ -479,6 +596,17 @@
 
           <div class="setting-item">
             <div>
+              <strong>Fog of War (Flashlight Mode)</strong>
+              <p>Cover the canvas in darkness with a glowing spotlight around your cursor (press <kbd>V</kbd> to toggle).</p>
+            </div>
+            <label class="switch">
+              <input id="set-fog-of-war" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
               <strong>Skip Background (Subject Only)</strong>
               <p>Automatically leave out plain outer background pixels on Camera, Prompt, and Web photos so you only color the main subject.</p>
             </div>
@@ -506,6 +634,57 @@
             </div>
             <label class="switch">
               <input id="set-speedrun" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>🔷 Color-Blind &amp; Pattern Symbols</strong>
+              <p>Show crisp geometric shapes inside numbered cells &amp; palette chips so similar shades never blend together (<kbd>Y</kbd>).</p>
+            </div>
+            <label class="switch">
+              <input id="set-symbol-aid" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>🎆 100% Celebration Fireworks</strong>
+              <p>Pick what bursts across the screen when you finish a masterpiece.</p>
+            </div>
+            <select id="set-celebration-style">
+              <option value="confetti">🎉 Classic Confetti</option>
+              <option value="fireworks">🎆 Pixel Fireworks</option>
+              <option value="stars">🌟 Star Shower</option>
+              <option value="gold">✨ Golden Shimmer</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>⌛ Daily Screen Time &amp; Limit</strong>
+              <p id="screentime-settings-summary">Today: 0m · All-time: 0m. Get a gentle dismissible reminder when you reach your daily limit.</p>
+            </div>
+            <select id="set-screen-limit">
+              <option value="0">Off (Track only)</option>
+              <option value="15">15 minutes</option>
+              <option value="30" selected>30 minutes</option>
+              <option value="45">45 minutes</option>
+              <option value="60">1 hour</option>
+              <option value="90">1 hr 30 min</option>
+              <option value="120">2 hours</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>🌈 Animated Rainbow Border</strong>
+              <p>Add a smoothly glowing rainbow border around your coloring stage.</p>
+            </div>
+            <label class="switch">
+              <input id="set-rainbow-border" type="checkbox" />
               <span class="slider"></span>
             </label>
           </div>
@@ -546,13 +725,42 @@
 
           <div class="setting-item">
             <div>
-              <strong>Background Ambient Sound</strong>
-              <p>Play cozy synthesized rain or crackling fireplace audio while you color.</p>
+              <strong>🌸 Falling Weather Effects</strong>
+              <p>Add cozy cherry blossoms, snow, fireflies, or matrix rain drifting across the screen.</p>
+            </div>
+            <select id="set-weather-mode">
+              <option value="off">Off</option>
+              <option value="cherry">🌸 Cherry Blossoms</option>
+              <option value="snow">❄️ Snowfall</option>
+              <option value="fireflies">✨ Fireflies</option>
+              <option value="matrix">🟩 Matrix Rain</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>📺 Neon Glow / CRT Shader Mode</strong>
+              <p>Give pixels a retro arcade CRT scanline &amp; glowing bloom look while coloring (<kbd>C</kbd>).</p>
+            </div>
+            <label class="switch">
+              <input id="set-crt-glow" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Background Audio &amp; Music Beats</strong>
+              <p>Play cozy rain, fireplace, or built-in synthesized music beats while you color.</p>
             </div>
             <select id="set-ambient-mode">
               <option value="off">🔇 Off</option>
               <option value="rain">🌧️ Cozy Rain</option>
               <option value="fireplace">🔥 Fireplace</option>
+              <option value="lofi_beat">🎵 Chill Lo-Fi Beat</option>
+              <option value="chime_beat">🎐 Wind Chimes</option>
+              <option value="arcade_beat">🕹️ 8-Bit Beat</option>
+              <option value="custom_beat">🎹 My Custom Beat</option>
             </select>
           </div>
 
@@ -565,6 +773,23 @@
               <span id="set-ambient-icon" aria-hidden="true">🌧️</span>
               <input id="set-ambient-volume" class="volume-slider" type="range" min="0" max="100" value="45" aria-label="Ambient volume" />
               <span id="set-ambient-volume-val" class="volume-pct">45%</span>
+            </div>
+          </div>
+
+          <div class="setting-item bg-setting-item">
+            <div style="width:100%;">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div>
+                  <strong>🎹 Custom 8-Step Beat Maker</strong>
+                  <p>Click pads to compose your own ChillPix loop! Auto-selects "My Custom Beat" when you press Play.</p>
+                </div>
+                <div class="btn-group">
+                  <button id="btn-beat-play" class="btn btn-small btn-primary">▶ Play My Beat</button>
+                  <button id="btn-beat-random" class="btn btn-small btn-secondary">🎲 Random</button>
+                  <button id="btn-beat-clear" class="btn btn-small btn-secondary">🧹 Clear</button>
+                </div>
+              </div>
+              <div id="beat-maker-grid" class="beat-maker-grid"></div>
             </div>
           </div>
 
@@ -597,10 +822,28 @@
 
           <div class="setting-item">
             <div>
-              <strong>Boss Key Shortcut</strong>
-              <p>Press <kbd>B</kbd> anytime to instantly mute audio and switch to a clean Work Notes screen (press <kbd>B</kbd> again to return).</p>
+              <strong>Boss Key Shortcut &amp; Theme</strong>
+              <p>Press <kbd>B</kbd> anytime to mute audio, disguise the browser tab, and switch to a clean screen.</p>
             </div>
-            <button id="btn-test-boss" class="btn btn-small btn-secondary">💼 Test Boss Key (B)</button>
+            <div class="btn-group">
+              <select id="set-boss-theme">
+                <option value="work">💼 Work Meeting Notes</option>
+                <option value="school">📚 School Study Guide</option>
+                <option value="terminal">💻 Code Terminal</option>
+              </select>
+              <button id="btn-test-boss" class="btn btn-small btn-secondary">Test (B)</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Auto-Boss on Tab Leave</strong>
+              <p>Automatically engage Boss Mode when you switch tabs or minimize the window.</p>
+            </div>
+            <label class="switch">
+              <input id="set-auto-boss" type="checkbox" />
+              <span class="slider"></span>
+            </label>
           </div>
 
           <div class="setting-item">
@@ -614,6 +857,26 @@
             </div>
           </div>
 
+          <div class="setting-item">
+            <div>
+              <strong>🔐 Account Password Lock</strong>
+              <p id="lock-status-text">Set a password so siblings or friends cannot open ChillPix or delete your saved pictures.</p>
+            </div>
+            <div class="btn-group">
+              <button id="btn-lock-set" class="btn btn-small btn-primary">🔐 Set Password</button>
+              <button id="btn-lock-now" class="btn btn-small btn-secondary hidden">🔒 Lock Now</button>
+              <button id="btn-lock-remove" class="btn btn-small btn-secondary hidden">Remove</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>📲 Install ChillPix App (Offline PWA)</strong>
+              <p id="pwa-install-status">Install ChillPix to your desktop or home screen for offline coloring in its own app window.</p>
+            </div>
+            <button id="btn-settings-install" class="btn btn-small btn-primary">📲 Install App</button>
+          </div>
+
           <div class="setting-item danger-zone">
             <div>
               <strong>Reset Saved Data</strong>
@@ -621,6 +884,74 @@
             </div>
             <button id="btn-reset-data" class="btn btn-danger">Reset All</button>
           </div>
+        </div>
+      </section>
+
+      <!-- 6. TROPHY WALL & LEADERBOARD SECTION -->
+      <section id="section-trophies" class="view-section">
+        <header class="section-header">
+          <div>
+            <h1>🏆 Trophy Wall &amp; Leaderboard</h1>
+            <p class="subtitle">Pin your favorite finished masterpieces, track your best speedruns, and flex your combo records.</p>
+          </div>
+          <button class="btn btn-secondary" data-goto="images">🖼️ Browse Gallery</button>
+        </header>
+
+        <div class="stats-row" id="trophy-stats-row">
+          <div class="stat-card">
+            <span class="stat-value" id="tr-completed">0</span>
+            <span class="stat-label">Artworks Finished</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="tr-pinned">0</span>
+            <span class="stat-label">Pinned Masterpieces 📌</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="tr-max-combo">0x</span>
+            <span class="stat-label">Best Combo ⚡</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="tr-blitz">0</span>
+            <span class="stat-label">Best Blitz Score ⏱️</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="tr-badges">0/8</span>
+            <span class="stat-label">Badges Earned 🏅</span>
+          </div>
+        </div>
+
+        <div class="card trophy-wall-card">
+          <div class="speedrun-home-header">
+            <span class="card-badge">📌 Pinned Masterpieces</span>
+            <span class="subtitle">Click 📌 on any completed artwork below to pin it to your shelf!</span>
+          </div>
+          <div id="trophies-pinned-grid" class="trophy-shelf-grid"></div>
+        </div>
+
+        <div class="home-grid" style="margin-top:18px;">
+          <div class="card">
+            <div class="speedrun-home-header">
+              <span class="card-badge">⏱ Speedrun Leaderboard</span>
+              <span class="subtitle">Fastest clear time &amp; 👻 Ghost Race status per grid size</span>
+            </div>
+            <div id="trophies-leaderboard" class="leaderboard-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="speedrun-home-header">
+              <span class="card-badge">🎖️ Achievement Case</span>
+              <span class="subtitle">Unlock all ChillPix milestones</span>
+            </div>
+            <div id="trophies-badges-grid" class="badges-grid"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px;">
+          <div class="speedrun-home-header">
+            <span class="card-badge">🖼️ Completed Collection</span>
+            <span class="subtitle">All artworks you've finished 100%</span>
+          </div>
+          <div id="trophies-completed-grid" class="images-grid" style="margin-top:12px;"></div>
         </div>
       </section>
     </main>
@@ -636,9 +967,25 @@
           </div>
           <span id="ws-progress-text">0%</span>
           <span id="ws-timer-badge" class="ws-timer-badge hidden">⏱ 00:00.0</span>
+          <span id="ws-ghost-pill" class="ws-ghost-pill hidden" title="Ghost Race: cyan ghost follows your fastest run pace">👻 Ghost 0%</span>
+          <span id="ws-bot-pill" class="ws-bot-pill hidden" title="Vs. CPU Bot Race: first to 100% wins!">🤖 Bot 0% vs You 0%</span>
+          <span id="ws-blitz-pill" class="ws-blitz-pill hidden" title="60s Arcade Blitz: every pixel gives bonus points &amp; +0.25s!">⏱️ 60.0s · 0 pts</span>
+          <span id="ws-combo-pill" class="ws-combo-pill hidden" title="Fast coloring streak pitches music higher!">⚡ x2</span>
+          <span id="ws-screentime-pill" class="ws-screentime-pill" title="Active ChillPix Screen Time today">⌛ 0m</span>
+          <div id="ws-relay-pill" class="ws-relay-pill hidden">
+            <span id="ws-relay-turn">P1 Turn (15s)</span>
+            <span id="ws-relay-score">0 – 0</span>
+            <button id="ws-relay-swap" class="btn btn-small btn-secondary" title="Pass turn now">⇄</button>
+          </div>
         </div>
         <div class="ws-actions">
+          <button id="ws-roller-btn" class="btn btn-small btn-secondary" title="Paint Roller size (R): cycle 1×1, 2×2, 3×3">🖌️ 1×1</button>
           <button id="ws-bomb-btn" class="btn btn-small btn-secondary" title="Color Bomb (F): Pop a 7×7 circle! Earn +1 bomb every 4 completed games.">💣 Bomb (0)</button>
+          <button id="ws-radar-btn" class="btn btn-small btn-secondary" title="Last-Pixel Radar (Hold Space): Hide other numbers &amp; pulse active pixels">📡 Radar</button>
+          <button id="ws-fog-btn" class="btn btn-small btn-secondary" title="Toggle Fog of War flashlight mode (V)">🔦 Fog</button>
+          <button id="ws-symbol-btn" class="btn btn-small btn-secondary" title="Toggle Color-Blind Pattern Symbols (Y)">🔷 Symbols</button>
+          <button id="ws-crt-btn" class="btn btn-small btn-secondary" title="Toggle Neon Glow &amp; CRT scanlines (C)">📺 CRT</button>
+          <button id="ws-weather-btn" class="btn btn-small btn-secondary" title="Cycle Falling Weather effect">🌸 Weather</button>
           <button id="ws-hint-btn" class="btn btn-small btn-secondary" title="Find an uncolored pixel">💡 Hint</button>
           <button id="ws-peek-btn" class="btn btn-small btn-secondary" title="Hold or tap to peek reference">👁️ Peek</button>
           <button id="ws-replay-btn" class="btn btn-small btn-secondary" title="Watch 5-second Time-Lapse Replay">🎬 Replay</button>
@@ -646,12 +993,13 @@
           <button id="ws-zoom-out" class="btn btn-small btn-secondary" title="Make pic smaller (N / -)">−</button>
           <button id="ws-zoom-in" class="btn btn-small btn-secondary" title="Get closer (M / +)">+</button>
           <button id="ws-zoom-reset" class="btn btn-small btn-secondary" title="Reset View (0)">⟲</button>
-          <button id="ws-ambient-btn" class="btn btn-small btn-secondary" title="Cycle Ambient Sound: Off → Rain → Fireplace">🌧️ Off</button>
+          <button id="ws-ambient-btn" class="btn btn-small btn-secondary" title="Cycle Ambient &amp; Music Beats">🎵 Off</button>
           <div class="ws-volume-wrap" title="Drag left for quieter, right for louder">
             <span id="ws-volume-icon" aria-hidden="true">🔊</span>
             <input id="ws-volume-slider" class="volume-slider compact" type="range" min="0" max="100" value="70" aria-label="Sound volume" />
           </div>
           <button id="ws-help-btn" class="btn btn-small btn-secondary" title="Controls &amp; Tutorial">❓</button>
+          <button id="ws-share-btn" class="btn btn-small btn-secondary" title="Share Mystery Puzzle link or .chillpix file">🔗 Share</button>
           <button id="ws-download-btn" class="btn btn-small btn-primary" title="Download PNG">⬇ Save</button>
         </div>
       </header>
@@ -659,7 +1007,12 @@
       <div class="ws-canvas-stage" id="ws-canvas-stage">
         <canvas id="ws-main-canvas"></canvas>
         <canvas id="ws-confetti-canvas" class="confetti-layer"></canvas>
+        <div id="ws-custom-cursor" class="ws-custom-cursor hidden" aria-hidden="true"></div>
         <div class="ws-spec-hud" id="ws-spec-hud">🔍 Spec &amp; Color · Arrows/WASD move · M closer · N smaller</div>
+        <div id="ws-minimap-wrap" class="ws-minimap-wrap hidden" title="Corner Minimap: click or drag to jump">
+          <canvas id="ws-minimap-canvas" width="128" height="128"></canvas>
+          <span class="ws-minimap-label">🗺️ Map</span>
+        </div>
         <div id="ws-peek-overlay" class="peek-overlay hidden">
           <canvas id="ws-peek-canvas"></canvas>
           <span>Reference Preview</span>
@@ -679,6 +1032,7 @@
           <div class="modal-actions">
             <button id="ws-modal-replay" class="btn btn-primary">🎬 Watch 5s Time-Lapse</button>
             <button id="ws-modal-download" class="btn btn-secondary">⬇ Download Artwork</button>
+            <button id="ws-modal-slide" class="btn btn-secondary">🎮 Play Slide Puzzle</button>
             <button id="ws-modal-keep" class="btn btn-secondary">Keep Viewing</button>
             <button id="ws-modal-home" class="btn btn-accent">Back to Gallery</button>
           </div>
@@ -733,9 +1087,87 @@
         <button class="frame-btn" data-frame="arcade">🕹️ Arcade</button>
         <button class="frame-btn" data-frame="gold">🖼️ Gold Frame</button>
       </div>
+      <div style="margin:8px 0 12px;">
+        <input id="export-caption-input" class="export-caption-input" type="text" placeholder="💬 Optional Pixel Caption / Meme Banner (e.g. GG EZ, PRO ART)..." maxlength="36" />
+      </div>
       <div class="btn-group" style="justify-content:center;">
         <button id="btn-export-download" class="btn btn-primary">⬇ Download PNG</button>
         <button id="btn-close-export" class="btn btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pre-Game Grid Size Picker Modal -->
+  <div id="grid-picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gp-title">
+    <div class="modal-card grid-picker-card">
+      <div class="gp-header">
+        <img id="gp-thumb" class="gp-thumb" src="" alt="" />
+        <div>
+          <span class="card-badge">Choose Pixel Detail</span>
+          <h2 id="gp-title">Picture Name</h2>
+        </div>
+      </div>
+
+      <div class="gp-options" id="gp-options">
+        <button class="gp-option-btn" data-diff="simple">
+          <strong>40 × 40</strong>
+          <span>14 colors · Quick &amp; Chill</span>
+        </button>
+        <button class="gp-option-btn active" data-diff="medium">
+          <strong>64 × 64</strong>
+          <span>20 colors · Balanced</span>
+        </button>
+        <button class="gp-option-btn" data-diff="detailed">
+          <strong>96 × 96</strong>
+          <span>28 colors · High Detail</span>
+        </button>
+      </div>
+
+      <label id="gp-skip-bg-row" class="checkbox-row">
+        <input id="gp-skip-bg" type="checkbox" checked />
+        <span>Skip plain outer background (subject only)</span>
+      </label>
+
+      <label class="checkbox-row">
+        <input id="gp-fog-of-war" type="checkbox" />
+        <span>🔦 Fog of War (Flashlight spotlight mode)</span>
+      </label>
+
+      <div class="gp-mode-wrap">
+        <span class="subtitle" style="font-weight:700;">Game Mode</span>
+        <div class="gp-mode-row" id="gp-mode-options">
+          <button class="gp-mode-btn active" data-playmode="solo">
+            <strong>👤 Solo</strong>
+            <span>Relax &amp; color at your pace</span>
+          </button>
+          <button class="gp-mode-btn" data-playmode="relay">
+            <strong>👥 Pass &amp; Play Relay</strong>
+            <span>2 players swap every 15s</span>
+          </button>
+          <button class="gp-mode-btn" data-playmode="mosaic">
+            <strong>🧩 4-Tile Mosaic</strong>
+            <span>Split into a 2×2 poster!</span>
+          </button>
+          <button class="gp-mode-btn" data-playmode="blitz">
+            <strong>⏱️ 60s Blitz</strong>
+            <span>Race countdown + time bonus!</span>
+          </button>
+          <button class="gp-mode-btn" data-playmode="bot">
+            <strong>🤖 Vs. CPU Bot</strong>
+            <span>Race an AI painter to 100%!</span>
+          </button>
+        </div>
+        <div id="gp-bot-speed-row" class="gp-bot-speed-row hidden">
+          <span class="subtitle" style="font-weight:700;">Bot Speed:</span>
+          <button class="btn btn-small btn-secondary" data-botspeed="chill">🐢 Chill</button>
+          <button class="btn btn-small btn-primary" data-botspeed="speedy">⚡ Speedy</button>
+          <button class="btn btn-small btn-secondary" data-botspeed="pro">🔥 Pro</button>
+        </div>
+      </div>
+
+      <div class="btn-group" style="justify-content:flex-end;">
+        <button id="btn-gp-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="btn-gp-start" class="btn btn-primary">👾 Start Coloring!</button>
       </div>
     </div>
   </div>
@@ -790,30 +1222,149 @@
     </div>
   </div>
 
-  <!-- Boss Key Work Notes Overlay (Press B to toggle) -->
+  <!-- Sliding Tile Puzzle Remix Modal -->
+  <div id="slide-puzzle-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="slide-puzzle-title">
+    <div class="modal-card replay-card">
+      <div class="tutorial-header">
+        <div>
+          <span class="card-badge">Play Your Art</span>
+          <h2 id="slide-puzzle-title">🎮 Sliding Puzzle Remix</h2>
+        </div>
+        <button id="btn-close-slide" class="btn btn-small btn-secondary" aria-label="Close">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <span id="slide-moves-text" class="subtitle" style="font-weight:700;">Moves: 0</span>
+        <div class="btn-group">
+          <button id="btn-slide-3x3" class="btn btn-small btn-primary">3×3</button>
+          <button id="btn-slide-4x4" class="btn btn-small btn-secondary">4×4</button>
+          <button id="btn-slide-shuffle" class="btn btn-small btn-secondary">🔀 Shuffle</button>
+        </div>
+      </div>
+      <div id="slide-board" class="slide-board"></div>
+    </div>
+  </div>
+
+  <!-- Friendly Screen Time Limit Warning Modal -->
+  <div id="screentime-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="screentime-modal-title">
+    <div class="modal-card lock-modal-card" style="text-align:center;">
+      <div class="lock-icon">⏰</div>
+      <span class="card-badge accent">Screen Time Check-In</span>
+      <h2 id="screentime-modal-title">Your Time Is Up!</h2>
+      <p id="screentime-modal-msg" class="subtitle">You've hit your ChillPix daily screen time limit. This is just a friendly reminder — take a quick stretch break or dismiss to keep coloring.</p>
+      <div class="btn-group" style="justify-content:center;margin-top:14px;">
+        <button id="btn-st-snooze" class="btn btn-secondary">⏱️ +15 More Min</button>
+        <button id="btn-st-dismiss" class="btn btn-primary">👍 Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4-Tile Mosaic Poster Assembly Modal -->
+  <div id="mosaic-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mosaic-modal-title">
+    <div class="modal-card replay-card">
+      <div class="tutorial-header">
+        <div>
+          <span class="card-badge">2×2 Mega Poster</span>
+          <h2 id="mosaic-modal-title">🧩 Mosaic Poster Progress</h2>
+        </div>
+        <button id="btn-close-mosaic" class="btn btn-small btn-secondary" aria-label="Close">✕</button>
+      </div>
+      <div class="replay-stage">
+        <canvas id="mosaic-canvas" width="420" height="420"></canvas>
+      </div>
+      <div id="mosaic-tiles-bar" class="mosaic-tiles-bar"></div>
+      <div class="btn-group" style="justify-content:center;margin-top:8px;">
+        <button id="btn-mosaic-download" class="btn btn-primary">⬇ Download 2×2 Poster PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Mystery Puzzle Modal -->
+  <div id="share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-card share-modal-card">
+      <div class="tutorial-header">
+        <div>
+          <span class="card-badge">Mystery Share</span>
+          <h2 id="share-modal-title">🔗 Share Mystery Puzzle</h2>
+        </div>
+        <button id="btn-close-share" class="btn btn-small btn-secondary" aria-label="Close">✕</button>
+      </div>
+      <p class="subtitle">Send this puzzle to a friend! They open it with the preview hidden so the picture stays a mystery until they color it.</p>
+      <div class="share-box">
+        <label class="subtitle" for="share-link-input" style="font-weight:700;">Shareable Mystery Link</label>
+        <div class="prompt-input-row" style="margin-top:6px;">
+          <input id="share-link-input" type="text" readonly />
+          <button id="btn-copy-share-link" class="btn btn-small btn-primary">📋 Copy Link</button>
+        </div>
+        <p id="share-link-note" class="subtitle" style="margin-top:6px;"></p>
+      </div>
+      <div class="btn-group" style="justify-content:flex-end;margin-top:10px;">
+        <button id="btn-download-chillpix" class="btn btn-secondary">📦 Download .chillpix File</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Password Setup / Verify Modal -->
+  <div id="lock-setup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lock-modal-title">
+    <div class="modal-card lock-modal-card">
+      <span class="card-badge">Account Protection</span>
+      <h2 id="lock-modal-title">🔐 Protect Your ChillPix Account</h2>
+      <p id="lock-modal-desc" class="subtitle">Create a password so nobody else (like a sibling!) can open your account or delete your saved artwork.</p>
+
+      <div id="lock-current-row" class="lock-field hidden">
+        <label for="lock-current-input">Current Password</label>
+        <input id="lock-current-input" type="password" placeholder="Enter current password..." autocomplete="current-password" />
+      </div>
+      <div id="lock-new-row" class="lock-field">
+        <label for="lock-new-input">New Password</label>
+        <input id="lock-new-input" type="password" placeholder="Type a password..." autocomplete="new-password" />
+        <label for="lock-confirm-input" style="margin-top:8px;">Confirm Password</label>
+        <input id="lock-confirm-input" type="password" placeholder="Type it again..." autocomplete="new-password" />
+      </div>
+      <p id="lock-modal-error" class="lock-error hidden"></p>
+
+      <div class="btn-group" style="justify-content:flex-end;margin-top:14px;">
+        <button id="btn-lock-skip" class="btn btn-secondary">Skip for now</button>
+        <button id="btn-lock-save" class="btn btn-primary">🔐 Save Password</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Password Lock Gate -->
+  <div id="lock-screen" class="lock-screen hidden" aria-hidden="true">
+    <div class="lock-card">
+      <div class="lock-icon">🔐</div>
+      <h2>ChillPix is Locked</h2>
+      <p class="subtitle">Enter your password to unlock your gallery, custom puzzles, and progress.</p>
+      <input id="lock-unlock-input" type="password" placeholder="Enter password..." autocomplete="current-password" />
+      <p id="lock-unlock-error" class="lock-error hidden">Incorrect password. Try again!</p>
+      <button id="btn-lock-unlock" class="btn btn-primary" style="width:100%;">🔓 Unlock ChillPix</button>
+    </div>
+  </div>
+
+  <!-- Boss Key Disguise Overlay (Press B to toggle) -->
   <div id="boss-screen" class="boss-screen hidden" aria-hidden="true">
     <div class="boss-topbar">
       <div class="boss-doc-title">
-        <strong>Q4 Operations &amp; Weekly Sync Notes</strong>
-        <span>Saved locally · Last edited just now</span>
+        <strong id="boss-doc-title">Q4 Operations &amp; Weekly Sync Notes</strong>
+        <span id="boss-doc-sub">Saved locally · Last edited just now</span>
       </div>
-      <span class="boss-status-tag">Internal Draft</span>
+      <span id="boss-status-tag" class="boss-status-tag">Internal Draft</span>
     </div>
     <div class="boss-layout">
-      <aside class="boss-sidebar">
+      <aside id="boss-sidebar" class="boss-sidebar">
         <div class="boss-nav-item active">📄 Meeting Notes</div>
         <div class="boss-nav-item">📊 Sprint Metrics</div>
         <div class="boss-nav-item">📅 Action Items</div>
         <div class="boss-nav-item">📁 Archive (2026)</div>
       </aside>
       <div class="boss-editor">
-        <h2>Weekly Planning &amp; Follow-Ups</h2>
-        <ul>
+        <h2 id="boss-heading">Weekly Planning &amp; Follow-Ups</h2>
+        <ul id="boss-bullets">
           <li>Review Q4 deliverable timeline and confirm resource allocation with engineering.</li>
           <li>Finalize vendor checklist before Friday's status sync.</li>
           <li>Consolidate feedback from client walkthrough and update tracking sheet.</li>
         </ul>
-        <textarea class="boss-textarea" rows="10" aria-label="Meeting notes draft">Action items:
+        <textarea id="boss-textarea" class="boss-textarea" rows="10" aria-label="Notes draft">Action items:
 - Follow up on infrastructure metrics review
 - Confirm updated milestones for next sprint
 - Prepare summary slide deck for Monday standup</textarea>

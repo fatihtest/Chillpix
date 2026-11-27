@@ -6,22 +6,41 @@ const Storage = (() => {
   const STORE_PUZZLES = 'puzzles';
   const SETTINGS_KEY = 'chromanum_settings_v3';
   const STATS_KEY = 'chromanum_stats_v1';
+  const LOCK_HASH_KEY = 'chromanum_lock_v1';
+  const LOCK_PROMPTED_KEY = 'chromanum_lock_prompted_v1';
 
   const DEFAULT_SETTINGS = {
     toolMode: 'hover', // 'hover' | 'brush' | 'tap'
     highlightActive: true,
     autoNext: true,
     mysteryMode: false,
+    fogOfWar: false,
     darkMode: false,
     sound: true,
     soundVolume: 70,
     soundPack: 'pop',
     speedrunTimer: false,
     skipBackground: true,
-    ambientMode: 'off', // 'off' | 'rain' | 'fireplace'
+    defaultGrid: 'ask', // 'ask' | 'simple' | 'medium' | 'detailed'
+    cursorStyle: 'classic_brush',
+    bossTheme: 'work', // 'work' | 'school' | 'terminal'
+    autoBossOnLeave: false,
+    ambientMode: 'off', // 'off' | 'rain' | 'fireplace' | 'lofi_beat' | 'chime_beat' | 'arcade_beat' | 'custom_beat'
     ambientVolume: 45,
     customBgOpacity: 42,
+    weatherMode: 'off', // 'off' | 'cherry' | 'snow' | 'fireflies' | 'matrix'
+    crtGlow: false,
+    symbolAid: false,
+    celebrationStyle: 'confetti', // 'confetti' | 'fireworks' | 'stars' | 'gold'
+    rainbowBorder: false,
+    dailyScreenLimitMin: 30, // 0 = off, else daily minutes warning threshold
   };
+
+  const DAILY_QUEST_DEFS = [
+    { id: 'q_pixels', icon: '🎨', title: 'Pixel Sprinter', desc: 'Color 250 pixels today', target: 250, xp: 60, field: 'pixelsToday' },
+    { id: 'q_combo', icon: '⚡', title: 'Combo Master', desc: 'Reach a 15× combo today', target: 15, xp: 80, field: 'maxComboToday' },
+    { id: 'q_finish', icon: '🏁', title: 'Daily Finisher', desc: 'Finish 1 puzzle today', target: 1, xp: 100, field: 'completedToday' },
+  ];
 
   const ACHIEVEMENTS = [
     { id: 'first_finish', icon: '🎨', title: 'First Masterpiece', desc: 'Complete your first puzzle' },
@@ -40,6 +59,17 @@ const Storage = (() => {
     streakDays: 0,
     lastActiveDate: null,
     bestTimes: {}, // e.g. { "16x16": 12450, "64x64": 83200 }
+    bestRuns: {}, // e.g. { "16x16": { ms: 12450, steps: [idx1, idx2, ...] } }
+    pinnedTrophies: [], // array of pinned completed puzzle IDs
+    maxCombo: 0,
+    bestBlitzScore: 0,
+    botWins: 0,
+    xp: 0,
+    level: 1,
+    dailyQuests: { date: null, pixelsToday: 0, maxComboToday: 0, completedToday: 0, claimed: [] },
+    dailyHeatmap: {}, // { "YYYY-MM-DD": { pixels, seconds } }
+    screenTimeToday: { date: null, seconds: 0 },
+    screenTimeTotalSeconds: 0,
     bombs: 0,
     bombGamesProgress: 0,
     bombRuleVersion: 2,
@@ -50,6 +80,32 @@ const Storage = (() => {
   };
 
   let dbPromise = null;
+  let cachedStats = null;
+  let statsFlushTimer = null;
+
+  function flushStatsNow() {
+    if (statsFlushTimer) {
+      clearTimeout(statsFlushTimer);
+      statsFlushTimer = null;
+    }
+    if (!cachedStats) return;
+    try {
+      localStorage.setItem(STATS_KEY, JSON.stringify(cachedStats));
+    } catch {}
+  }
+
+  function scheduleStatsFlush() {
+    if (statsFlushTimer) return;
+    statsFlushTimer = setTimeout(() => {
+      statsFlushTimer = null;
+      flushStatsNow();
+    }, 500);
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flushStatsNow);
+    window.addEventListener('beforeunload', flushStatsNow);
+  }
 
   function openDB() {
     if (dbPromise) return dbPromise;
@@ -131,6 +187,7 @@ const Storage = (() => {
   }
 
   function getStats() {
+    if (cachedStats) return cachedStats;
     try {
       const raw = localStorage.getItem(STATS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
@@ -147,14 +204,91 @@ const Storage = (() => {
         dailyStreak: parsed.dailyStreak || 0,
         badges: { ...(parsed.badges || {}) },
         bestTimes: { ...(parsed.bestTimes || {}) },
+        bestRuns: { ...(parsed.bestRuns || {}) },
+        pinnedTrophies: Array.isArray(parsed.pinnedTrophies) ? [...parsed.pinnedTrophies] : [],
+        maxCombo: parsed.maxCombo || 0,
+        xp: parsed.xp || 0,
+        level: parsed.level || 1,
+        botWins: parsed.botWins || 0,
+        dailyQuests: ensureTodayQuestsObj(parsed.dailyQuests),
+        dailyHeatmap: { ...(parsed.dailyHeatmap || {}) },
+        screenTimeToday: ensureTodayScreenTimeObj(parsed.screenTimeToday),
+        screenTimeTotalSeconds: parsed.screenTimeTotalSeconds || 0,
       };
+      cachedStats = stats;
       if (needsBombReset && raw) {
-        localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+        flushStatsNow();
       }
-      return stats;
+      return cachedStats;
     } catch {
-      return { ...DEFAULT_STATS, bestTimes: {}, badges: {} };
+      cachedStats = {
+        ...DEFAULT_STATS,
+        bestTimes: {},
+        bestRuns: {},
+        pinnedTrophies: [],
+        badges: {},
+        dailyQuests: ensureTodayQuestsObj(null),
+        dailyHeatmap: {},
+        screenTimeToday: ensureTodayScreenTimeObj(null),
+      };
+      return cachedStats;
     }
+  }
+
+  function touchHeatmap(stats, today, { pixels = 0, seconds = 0 }) {
+    if (!stats.dailyHeatmap || typeof stats.dailyHeatmap !== 'object') stats.dailyHeatmap = {};
+    const cur = stats.dailyHeatmap[today] || { pixels: 0, seconds: 0 };
+    stats.dailyHeatmap[today] = {
+      pixels: (cur.pixels || 0) + pixels,
+      seconds: (cur.seconds || 0) + seconds,
+    };
+    const keys = Object.keys(stats.dailyHeatmap).sort();
+    while (keys.length > 90) {
+      delete stats.dailyHeatmap[keys.shift()];
+    }
+  }
+
+  function ensureTodayScreenTimeObj(st) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (st && st.date === today) {
+      return { date: today, seconds: Math.max(0, Number(st.seconds) || 0) };
+    }
+    return { date: today, seconds: 0 };
+  }
+
+  function ensureTodayQuestsObj(q) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (q && q.date === today) {
+      return {
+        date: today,
+        pixelsToday: q.pixelsToday || 0,
+        maxComboToday: q.maxComboToday || 0,
+        completedToday: q.completedToday || 0,
+        claimed: Array.isArray(q.claimed) ? [...q.claimed] : [],
+      };
+    }
+    return { date: today, pixelsToday: 0, maxComboToday: 0, completedToday: 0, claimed: [] };
+  }
+
+  function applyQuestProgressAndLevel(stats) {
+    stats.dailyQuests = ensureTodayQuestsObj(stats.dailyQuests);
+    const questsCompletedNow = [];
+    for (const q of DAILY_QUEST_DEFS) {
+      if ((stats.dailyQuests[q.field] || 0) >= q.target && !stats.dailyQuests.claimed.includes(q.id)) {
+        stats.dailyQuests.claimed.push(q.id);
+        stats.xp = (stats.xp || 0) + q.xp;
+        questsCompletedNow.push(q);
+      }
+    }
+    const calcLevel = Math.floor((stats.xp || 0) / 150) + 1;
+    let leveledUpTo = 0;
+    if (calcLevel > (stats.level || 1)) {
+      const gained = calcLevel - (stats.level || 1);
+      stats.level = calcLevel;
+      stats.bombs = Math.min(99, (stats.bombs || 0) + gained);
+      leveledUpTo = calcLevel;
+    }
+    return { questsCompletedNow, leveledUpTo };
   }
 
   function applyStatBadges(stats) {
@@ -217,6 +351,15 @@ const Storage = (() => {
     }
     stats.regionsColored += regionsDelta;
     stats.completedCount += completedDelta;
+    stats.dailyQuests = ensureTodayQuestsObj(stats.dailyQuests);
+    if (regionsDelta > 0) {
+      stats.dailyQuests.pixelsToday += regionsDelta;
+      touchHeatmap(stats, today, { pixels: regionsDelta });
+    }
+    if (completedDelta > 0) {
+      stats.dailyQuests.completedToday += completedDelta;
+      stats.xp = (stats.xp || 0) + 25 * completedDelta;
+    }
 
     let bombsEarned = 0;
     if (completedDelta > 0) {
@@ -228,9 +371,14 @@ const Storage = (() => {
       }
     }
 
+    const questRes = applyQuestProgressAndLevel(stats);
     const newlyUnlocked = applyStatBadges(stats);
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-    return { ...stats, bombsEarned, newlyUnlocked };
+    if (completedDelta > 0 || newlyUnlocked.length || questRes.questsCompletedNow.length || questRes.leveledUpTo) {
+      flushStatsNow();
+    } else {
+      scheduleStatsFlush();
+    }
+    return { ...stats, bombsEarned, newlyUnlocked, questsCompletedNow: questRes.questsCompletedNow, leveledUpTo: questRes.leveledUpTo };
   }
 
   function canUseBombOnPuzzle() {
@@ -250,7 +398,7 @@ const Storage = (() => {
     return { ok: true, bombs: stats.bombs, newlyUnlocked };
   }
 
-  function recordBestTime(gridKey, elapsedMs) {
+  function recordBestTime(gridKey, elapsedMs, steps = null) {
     if (!gridKey || !Number.isFinite(elapsedMs) || elapsedMs <= 0) {
       return { isNewRecord: false, bestMs: null };
     }
@@ -258,19 +406,196 @@ const Storage = (() => {
     const prev = stats.bestTimes[gridKey];
     const isNewRecord = !prev || elapsedMs < prev;
     if (isNewRecord) {
-      stats.bestTimes[gridKey] = Math.round(elapsedMs);
-      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+      const rounded = Math.round(elapsedMs);
+      stats.bestTimes[gridKey] = rounded;
+      if (Array.isArray(steps) && steps.length > 0) {
+        stats.bestRuns[gridKey] = {
+          ms: rounded,
+          steps: steps.slice(0, 12000),
+        };
+      }
+      try {
+        localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+      } catch {
+        stats.bestRuns = {};
+        localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+      }
+    } else if (!stats.bestRuns[gridKey] && Array.isArray(steps) && steps.length > 0 && prev && elapsedMs <= prev * 1.15) {
+      stats.bestRuns[gridKey] = {
+        ms: Math.round(elapsedMs),
+        steps: steps.slice(0, 12000),
+      };
+      try {
+        localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+      } catch {}
     }
     return { isNewRecord, bestMs: stats.bestTimes[gridKey] };
   }
 
+  function getBestRun(gridKey) {
+    if (!gridKey) return null;
+    const stats = getStats();
+    const run = stats.bestRuns && stats.bestRuns[gridKey];
+    if (!run || !Array.isArray(run.steps) || !run.steps.length || !run.ms) return null;
+    return run;
+  }
+
+  function fallbackHash(str) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= (c + i) & 0xff;
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+  }
+
+  async function computePasswordHash(password, salt, forceAlgo = null) {
+    const payload = `${salt}::${password}`;
+    const canSha = forceAlgo !== 'fnv' && typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined';
+    if (canSha) {
+      const bytes = new TextEncoder().encode(payload);
+      const buf = await crypto.subtle.digest('SHA-256', bytes);
+      const hex = Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      return { hash: hex, algo: 'sha256' };
+    }
+    return { hash: fallbackHash(payload) + fallbackHash(payload.split('').reverse().join('')), algo: 'fnv' };
+  }
+
+  function readLockRecord() {
+    try {
+      const raw = localStorage.getItem(LOCK_HASH_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.hash && parsed.salt ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function hasPassword() {
+    return !!readLockRecord();
+  }
+
+  function isLockPromptDismissed() {
+    return hasPassword() || localStorage.getItem(LOCK_PROMPTED_KEY) === '1';
+  }
+
+  function dismissLockPrompt() {
+    localStorage.setItem(LOCK_PROMPTED_KEY, '1');
+  }
+
+  async function setPassword(password) {
+    if (typeof password !== 'string' || password.length < 1) return false;
+    const salt = Math.random().toString(16).slice(2, 10) + Date.now().toString(16);
+    const { hash, algo } = await computePasswordHash(password, salt);
+    localStorage.setItem(LOCK_HASH_KEY, JSON.stringify({ salt, hash, algo }));
+    localStorage.setItem(LOCK_PROMPTED_KEY, '1');
+    return true;
+  }
+
+  async function verifyPassword(password) {
+    const rec = readLockRecord();
+    if (!rec) return true;
+    const { hash } = await computePasswordHash(String(password || ''), rec.salt, rec.algo);
+    return hash === rec.hash;
+  }
+
+  function clearPassword() {
+    localStorage.removeItem(LOCK_HASH_KEY);
+  }
+
   function resetAllStats() {
+    if (statsFlushTimer) {
+      clearTimeout(statsFlushTimer);
+      statsFlushTimer = null;
+    }
+    cachedStats = null;
     localStorage.removeItem(STATS_KEY);
-    return { ...DEFAULT_STATS, bestTimes: {} };
+    return { ...DEFAULT_STATS, bestTimes: {}, bestRuns: {}, pinnedTrophies: [] };
+  }
+
+  function togglePinnedTrophy(puzzleId) {
+    if (!puzzleId) return { pinned: false, pinnedTrophies: [] };
+    const stats = getStats();
+    const idx = stats.pinnedTrophies.indexOf(puzzleId);
+    let pinned;
+    if (idx >= 0) {
+      stats.pinnedTrophies.splice(idx, 1);
+      pinned = false;
+    } else {
+      stats.pinnedTrophies.unshift(puzzleId);
+      if (stats.pinnedTrophies.length > 24) stats.pinnedTrophies.length = 24;
+      pinned = true;
+    }
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    return { pinned, pinnedTrophies: stats.pinnedTrophies };
+  }
+
+  function recordMaxCombo(combo) {
+    if (!Number.isFinite(combo) || combo <= 0) return { isBest: false, maxCombo: getStats().maxCombo || 0 };
+    const stats = getStats();
+    const prev = stats.maxCombo || 0;
+    stats.dailyQuests = ensureTodayQuestsObj(stats.dailyQuests);
+    let dirty = false;
+    if (combo > stats.dailyQuests.maxComboToday) {
+      stats.dailyQuests.maxComboToday = combo;
+      dirty = true;
+    }
+    if (combo > prev) {
+      stats.maxCombo = combo;
+      dirty = true;
+    }
+    if (dirty) {
+      applyQuestProgressAndLevel(stats);
+      scheduleStatsFlush();
+    }
+    return { isBest: combo > prev, maxCombo: stats.maxCombo };
+  }
+
+  function recordBlitzScore(score) {
+    if (!Number.isFinite(score) || score <= 0) return { isNewRecord: false, bestBlitzScore: getStats().bestBlitzScore || 0 };
+    const stats = getStats();
+    const prev = stats.bestBlitzScore || 0;
+    const isNewRecord = score > prev;
+    if (isNewRecord) {
+      stats.bestBlitzScore = Math.round(score);
+      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    }
+    return { isNewRecord, bestBlitzScore: stats.bestBlitzScore || 0 };
+  }
+
+  function addScreenTimeSeconds(deltaSec = 1) {
+    const add = Math.max(0, Math.round(deltaSec));
+    const stats = getStats();
+    stats.screenTimeToday = ensureTodayScreenTimeObj(stats.screenTimeToday);
+    if (add > 0) {
+      stats.screenTimeToday.seconds += add;
+      stats.screenTimeTotalSeconds = (stats.screenTimeTotalSeconds || 0) + add;
+      touchHeatmap(stats, stats.screenTimeToday.date, { seconds: add });
+      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    }
+    return {
+      todaySeconds: stats.screenTimeToday.seconds,
+      totalSeconds: stats.screenTimeTotalSeconds || 0,
+    };
+  }
+
+  function recordBotWin() {
+    const stats = getStats();
+    stats.botWins = (stats.botWins || 0) + 1;
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    return stats.botWins;
   }
 
   return {
     ACHIEVEMENTS,
+    DAILY_QUEST_DEFS,
     getAllPuzzles,
     getPuzzle,
     savePuzzle,
@@ -285,6 +610,19 @@ const Storage = (() => {
     canUseBombOnPuzzle,
     useBomb,
     recordBestTime,
+    getBestRun,
+    togglePinnedTrophy,
+    recordMaxCombo,
+    recordBlitzScore,
+    addScreenTimeSeconds,
+    recordBotWin,
+    hasPassword,
+    isLockPromptDismissed,
+    dismissLockPrompt,
+    setPassword,
+    verifyPassword,
+    clearPassword,
+    flushStats: flushStatsNow,
     resetAllStats,
   };
 })();

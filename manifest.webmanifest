@@ -1,0 +1,55 @@
+{
+  "id": "./",
+  "name": "ChillPix — Pixel Color by Number",
+  "short_name": "ChillPix",
+  "description": "Turn camera photos, text ideas, and doodles into pixel color-by-number art with offline packs, mini-games, and relaxing beats.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#5b5ce6",
+  "categories": ["games", "entertainment", "art"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "icons/screen-narrow.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "ChillPix Pixel Coloring Board"
+    },
+    {
+      "src": "icons/screen-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "ChillPix Studio Workspace"
+    }
+  ]
+}

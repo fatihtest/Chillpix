@@ -288,6 +288,35 @@ const PuzzleEngine = (() => {
     return { bgMask, removedCount: tail };
   }
 
+  // Pad a pixel grid with empty (0) margin cells if subject touches outer edges
+  function padTouchEdges(pixelTargets, w, h) {
+    let touchTop = false, touchBottom = false, touchLeft = false, touchRight = false;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (pixelTargets[y * w + x] === 0) continue;
+        if (x === 0) touchLeft = true;
+        if (x === w - 1) touchRight = true;
+        if (y === 0) touchTop = true;
+        if (y === h - 1) touchBottom = true;
+      }
+    }
+    const padL = touchLeft ? 2 : 0;
+    const padR = touchRight ? 2 : 0;
+    const padT = touchTop ? 2 : 0;
+    const padB = touchBottom ? 2 : 0;
+    if (padL + padR + padT + padB === 0) return { pixelTargets, w, h };
+
+    const nw = w + padL + padR;
+    const nh = h + padT + padB;
+    const out = new Array(nw * nh).fill(0);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        out[(y + padT) * nw + (x + padL)] = pixelTargets[y * w + x];
+      }
+    }
+    return { pixelTargets: out, w: nw, h: nh };
+  }
+
   // Convert ANY canvas/photo/drawing into a crisp square-pixel Color-by-Number puzzle
   function createPixelPuzzleFromCanvas(sourceCanvas, options = {}) {
     const {
@@ -296,6 +325,9 @@ const PuzzleEngine = (() => {
       difficulty = 'medium',
       contrastPct = 15,
       skipBackground = false,
+      autoFitSubject = true,
+      _fitted = false,
+      _hadBg = false,
       id = `px_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     } = options;
 
@@ -326,12 +358,52 @@ const PuzzleEngine = (() => {
     const { centroids, colorMap } = quantizeKMeans(pixels, w, h, preset.colors);
 
     let bgMask = null;
-    let fillableCount = w * h;
     if (skipBackground) {
       const bgRes = detectOuterBackgroundMask(pixels, colorMap, w, h);
       if (bgRes) {
         bgMask = bgRes.bgMask;
-        fillableCount = w * h - bgRes.removedCount;
+      }
+    }
+
+    // Auto-fit: if outer background is large or asymmetric, re-crop frame vertically/horizontally to fit the subject
+    if (bgMask && autoFitSubject && !_fitted && typeof document !== 'undefined') {
+      let minX = w, maxX = -1, minY = h, maxY = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (!bgMask[y * w + x]) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX >= minX && maxY >= minY) {
+        const subjW = maxX - minX + 1;
+        const subjH = maxY - minY + 1;
+        if (subjW >= 8 && subjH >= 8 && (subjW < w * 0.85 || subjH < h * 0.85)) {
+          const padX = Math.max(1, Math.round(subjW * 0.08));
+          const padY = Math.max(1, Math.round(subjH * 0.08));
+          const cx0 = Math.max(0, minX - padX);
+          const cy0 = Math.max(0, minY - padY);
+          const cx1 = Math.min(w - 1, maxX + padX);
+          const cy1 = Math.min(h - 1, maxY + padY);
+          const sx = Math.floor((cx0 / w) * sourceCanvas.width);
+          const sy = Math.floor((cy0 / h) * sourceCanvas.height);
+          const sw = Math.max(1, Math.ceil(((cx1 - cx0 + 1) / w) * sourceCanvas.width));
+          const sh = Math.max(1, Math.ceil(((cy1 - cy0 + 1) / h) * sourceCanvas.height));
+          if (sw > 4 && sh > 4) {
+            const cropped = document.createElement('canvas');
+            cropped.width = sw;
+            cropped.height = sh;
+            cropped.getContext('2d').drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+            return createPixelPuzzleFromCanvas(cropped, {
+              ...options,
+              _fitted: true,
+              _hadBg: true,
+            });
+          }
+        }
       }
     }
 
@@ -353,9 +425,21 @@ const PuzzleEngine = (() => {
       num++;
     }
 
-    const pixelTargets = new Array(w * h);
+    let pixelTargets = new Array(w * h);
     for (let i = 0; i < w * h; i++) {
       pixelTargets[i] = bgMask && bgMask[i] ? 0 : rawToPal.get(colorMap[i]);
+    }
+
+    if (bgMask || _hadBg) {
+      const padded = padTouchEdges(pixelTargets, w, h);
+      pixelTargets = padded.pixelTargets;
+      w = padded.w;
+      h = padded.h;
+    }
+
+    let fillableCount = 0;
+    for (let i = 0; i < pixelTargets.length; i++) {
+      if (pixelTargets[i] > 0) fillableCount++;
     }
 
     const puzzle = {
