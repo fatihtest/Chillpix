@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ChillPix — Pixel Color by Number</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="light">
+  <div id="custom-bg-layer" class="custom-bg-layer" aria-hidden="true"></div>
+  <div id="app" class="app-shell">
+    <!-- Sidebar (Desktop/Tablet) & Bottom Bar (Mobile) -->
+    <nav class="main-nav" aria-label="Primary Navigation">
+      <div class="nav-brand">
+        <span class="brand-logo" aria-hidden="true">🎨</span>
+        <div class="brand-text">
+          <strong>ChillPix</strong>
+          <small>Pixel &amp; Camera</small>
+        </div>
+      </div>
+
+      <div class="nav-links">
+        <button class="nav-btn active" data-section="home">
+          <span class="nav-icon">🏠</span>
+          <span class="nav-label">Home</span>
+        </button>
+        <button class="nav-btn" data-section="camera">
+          <span class="nav-icon">📷</span>
+          <span class="nav-label">Camera</span>
+        </button>
+        <button class="nav-btn" data-section="images">
+          <span class="nav-icon">🖼️</span>
+          <span class="nav-label">Images</span>
+        </button>
+        <button class="nav-btn" data-section="create">
+          <span class="nav-icon">✏️</span>
+          <span class="nav-label">Create Images</span>
+        </button>
+        <button class="nav-btn" data-section="settings">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">Settings</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main Content Views -->
+    <main class="main-content">
+      <!-- 1. HOME SECTION -->
+      <section id="section-home" class="view-section active">
+        <header class="section-header">
+          <div>
+            <h1>Welcome back!</h1>
+            <p class="subtitle">Turn any camera photo, text idea, or drawing into a crisp pixel color-by-number.</p>
+          </div>
+          <div class="header-actions btn-group">
+            <button id="btn-home-delete-mode" class="btn btn-secondary">🗑️ Delete</button>
+            <button id="btn-open-tutorial" class="btn btn-secondary">📖 Tutorial</button>
+            <button class="btn btn-primary" data-goto="camera">📷 Snap a Photo</button>
+          </div>
+        </header>
+
+        <div id="home-delete-banner" class="home-delete-banner hidden">
+          <span>🗑️ <strong>Delete Mode:</strong> Click any picture on Home (like Continue Coloring, Daily Pick, or a Web Pick) to delete it.</span>
+          <button id="btn-home-delete-cancel" class="btn btn-small btn-secondary">Cancel</button>
+        </div>
+
+        <div class="stats-row" id="home-stats">
+          <div class="stat-card">
+            <span class="stat-value" id="stat-completed">0</span>
+            <span class="stat-label">Completed</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-regions">0</span>
+            <span class="stat-label">Pixels Colored</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-streak">0</span>
+            <span class="stat-label">Day Streak 🔥</span>
+          </div>
+        </div>
+
+        <div class="home-grid">
+          <div class="card hero-card" id="home-continue-card">
+            <div class="card-badge">Continue Coloring</div>
+            <div id="continue-content" class="continue-empty">
+              <p>You don't have an active artwork yet. Pick a starter image, type an idea, or snap a photo!</p>
+              <div class="btn-group">
+                <button class="btn btn-primary" data-goto="images">Browse Images</button>
+                <button class="btn btn-secondary" data-goto="camera">Open Camera</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card daily-card">
+            <div class="card-badge accent">🕵️ Daily Mystery Challenge</div>
+            <div id="daily-pick-content"></div>
+          </div>
+        </div>
+
+        <div class="recommended-home-section card">
+          <div class="recommended-home-header">
+            <div>
+              <span class="card-badge">🌐 Recommended For You</span>
+              <p class="subtitle">Real photos ChillPix found on the internet — ask for any photo or click one to color!</p>
+            </div>
+            <div class="btn-group">
+              <button id="btn-refresh-recommended" class="btn btn-small btn-secondary">🎲 New Internet Pics</button>
+              <button id="btn-see-all-recommended" class="btn btn-small btn-primary">Search / See All →</button>
+            </div>
+          </div>
+          <div class="home-web-search-row">
+            <input id="home-web-search" type="text" placeholder='Ask for a pic, e.g. "show a siamese cat" or "snowy owl"' maxlength="90" />
+            <button id="btn-home-web-search" class="btn btn-small btn-primary">🔍 Show Pics</button>
+          </div>
+          <div id="home-recommended-grid" class="recommended-grid"></div>
+        </div>
+
+        <div class="card speedrun-home-card" id="home-best-times">
+          <div class="speedrun-home-header">
+            <span class="card-badge">⏱ Speedrun Best Times</span>
+            <span class="subtitle">Enable Speedrun Timer in Settings to race the clock!</span>
+          </div>
+          <div id="best-times-list" class="best-times-list"></div>
+        </div>
+
+        <div class="card badges-home-card" id="home-badges-card">
+          <div class="speedrun-home-header">
+            <span class="card-badge">🏆 Achievements &amp; Badges</span>
+            <span id="badges-count-text" class="subtitle">0 / 8 unlocked</span>
+          </div>
+          <div id="badges-grid" class="badges-grid"></div>
+        </div>
+
+        <div class="quick-actions-section">
+          <h2>Quick Start</h2>
+          <div class="quick-cards">
+            <button class="quick-card" data-goto="camera">
+              <span class="qc-icon">📸</span>
+              <strong>Camera to Pixels</strong>
+              <span>Snap anything around you and turn it into numbered pixels</span>
+            </button>
+            <button class="quick-card" data-goto="create">
+              <span class="qc-icon">✨</span>
+              <strong>Type or Draw to Create</strong>
+              <span>Describe any scene (e.g. a Siamese cat praying) or build pixel art</span>
+            </button>
+            <button class="quick-card" data-goto="images">
+              <span class="qc-icon">👾</span>
+              <strong>Starter Gallery</strong>
+              <span>Ready-to-play pixel animals, rockets, sunsets, and mandalas</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CAMERA SECTION -->
+      <section id="section-camera" class="view-section">
+        <header class="section-header">
+          <div>
+            <h1>Camera Studio</h1>
+            <p class="subtitle">Take a photo with your device camera or upload a pic to turn it into numbered pixels.</p>
+          </div>
+        </header>
+
+        <div class="camera-workspace">
+          <!-- Step 1: Capture / Upload -->
+          <div id="camera-capture-panel" class="card camera-panel">
+            <div class="video-frame">
+              <video id="camera-video" autoplay playsinline muted></video>
+              <div id="camera-placeholder" class="camera-placeholder">
+                <span class="placeholder-icon">📷</span>
+                <p id="camera-status-text">Click "Start Camera" to use your webcam or phone camera, or upload any photo.</p>
+              </div>
+            </div>
+
+            <div class="camera-controls">
+              <button id="btn-start-camera" class="btn btn-primary">▶ Start Camera</button>
+              <button id="btn-flip-camera" class="btn btn-secondary hidden">🔄 Flip Camera</button>
+              <button id="btn-snap-photo" class="btn btn-accent hidden">📸 Capture Photo</button>
+              <label class="btn btn-secondary file-upload-btn">
+                📁 Upload / Mobile Cam
+                <input id="camera-file-input" type="file" accept="image/*" capture="environment" hidden />
+              </label>
+            </div>
+          </div>
+
+          <!-- Step 2: Customize & Convert -->
+          <div id="camera-editor-panel" class="card camera-editor hidden">
+            <div class="editor-layout">
+              <div class="preview-box">
+                <canvas id="camera-preview-canvas"></canvas>
+                <div class="preview-toggle-row">
+                  <button id="btn-toggle-cam-preview" class="btn btn-small btn-secondary">Show Original Photo</button>
+                </div>
+              </div>
+
+              <div class="editor-controls">
+                <h3>Pixel Grid Settings</h3>
+                <div class="form-group">
+                  <label for="cam-title-input">Puzzle Name</label>
+                  <input id="cam-title-input" type="text" value="My Camera Pic" maxlength="36" />
+                </div>
+
+                <div class="form-group">
+                  <label>Pixel Grid Size &amp; Colors</label>
+                  <div class="segmented-control" id="cam-difficulty">
+                    <button class="seg-btn" data-diff="simple">40×40 (14)</button>
+                    <button class="seg-btn active" data-diff="medium">64×64 (20)</button>
+                    <button class="seg-btn" data-diff="detailed">96×96 (28)</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="cam-contrast-slider">Contrast Boost: <span id="cam-contrast-val">15%</span></label>
+                  <input id="cam-contrast-slider" type="range" min="0" max="50" step="5" value="15" />
+                </div>
+
+                <label class="checkbox-row">
+                  <input id="cam-square-crop" type="checkbox" />
+                  <span>Crop to square</span>
+                </label>
+
+                <label class="checkbox-row">
+                  <input id="cam-skip-bg" type="checkbox" checked />
+                  <span>Skip plain outer background (subject only)</span>
+                </label>
+
+                <div class="editor-actions">
+                  <button id="btn-retake-photo" class="btn btn-secondary">↩ Retake</button>
+                  <button id="btn-build-cam-puzzle" class="btn btn-primary">👾 Start Coloring!</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. IMAGES SECTION -->
+      <section id="section-images" class="view-section">
+        <header class="section-header">
+          <div>
+            <h1>Images Gallery</h1>
+            <p class="subtitle">Choose a starter pixel image or continue coloring your own camera &amp; created artworks.</p>
+          </div>
+          <div class="tab-pills" id="images-tabs">
+            <button class="tab-pill active" data-tab="all">All</button>
+            <button class="tab-pill" data-tab="recommended">⭐ Recommended</button>
+            <button class="tab-pill" data-tab="mine">My Pictures</button>
+            <button class="tab-pill" data-tab="starters">Starter Packs</button>
+            <button class="tab-pill" data-tab="completed">Completed</button>
+          </div>
+        </header>
+
+        <div id="recommended-toolbar" class="card recommended-toolbar hidden">
+          <div class="prompt-input-row">
+            <input id="web-rec-search" type="text" placeholder="Search real internet photos (e.g. siamese cat, sunset, ramen, owl)..." maxlength="80" />
+            <select id="web-rec-grid-size">
+              <option value="simple">40 × 40</option>
+              <option value="medium" selected>64 × 64</option>
+              <option value="detailed">96 × 96</option>
+            </select>
+            <button id="btn-web-rec-search" class="btn btn-primary">🔍 Find Photos</button>
+            <button id="btn-web-rec-shuffle" class="btn btn-secondary">🎲 Fresh Picks</button>
+          </div>
+        </div>
+
+        <div id="images-category-tabs" class="category-pills"></div>
+
+        <div id="images-grid" class="images-grid"></div>
+      </section>
+
+      <!-- 4. CREATE IMAGES SECTION -->
+      <section id="section-create" class="view-section">
+        <header class="section-header">
+          <div>
+            <h1>Create Images</h1>
+            <p class="subtitle">Describe anything you imagine, draw a doodle, paint a pixel grid, or generate a pattern.</p>
+          </div>
+          <div class="tab-pills" id="create-mode-tabs">
+            <button class="tab-pill active" data-mode="prompt">✨ Type Prompt</button>
+            <button class="tab-pill" data-mode="pixel">👾 Pixel Grid</button>
+            <button class="tab-pill" data-mode="doodle">🖌️ Doodle</button>
+            <button class="tab-pill" data-mode="pattern">🌀 Pattern</button>
+          </div>
+        </header>
+
+        <!-- Mode A: Text-to-Pixel Prompt -->
+        <div id="create-prompt-panel" class="card create-panel">
+          <div class="prompt-hero">
+            <div class="form-group">
+              <label for="ai-prompt-input">Describe what you want to color</label>
+              <div class="prompt-input-row">
+                <input
+                  id="ai-prompt-input"
+                  type="text"
+                  placeholder="e.g. muslim siamese cat praying on a prayer rug"
+                  maxlength="180"
+                />
+                <button id="btn-ai-generate" class="btn btn-primary">✨ Generate</button>
+              </div>
+            </div>
+
+            <div class="prompt-chips">
+              <span class="subtitle">Try:</span>
+              <button class="chip-btn" data-prompt="muslim siamese cat praying on a colorful prayer rug">🐱 Siamese cat praying</button>
+              <button class="chip-btn" data-prompt="cozy treehouse at night with glowing lantern">🌳 Cozy treehouse</button>
+              <button class="chip-btn" data-prompt="cute panda eating ramen noodles">🐼 Panda eating ramen</button>
+              <button class="chip-btn" data-prompt="astronaut floating next to Saturn">🪐 Space astronaut</button>
+            </div>
+
+            <div class="prompt-options-row">
+              <div class="form-group">
+                <label for="ai-model-select">AI Model</label>
+                <select id="ai-model-select">
+                  <option value="nanobanana" selected>🍌 Nano Banana 2.1 (High Quality)</option>
+                  <option value="nanobanana-pro">🍌 Nano Banana Pro</option>
+                  <option value="nanobanana-25">🍌 Nano Banana (Gemini 2.5)</option>
+                  <option value="pollinations">🌐 Free (Pollinations)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="ai-grid-size">Pixel Grid Size</label>
+                <select id="ai-grid-size">
+                  <option value="simple">40 × 40 (14 colors)</option>
+                  <option value="medium" selected>64 × 64 (20 colors)</option>
+                  <option value="detailed">96 × 96 (28 colors)</option>
+                </select>
+              </div>
+              <label class="checkbox-row" style="margin-top: 18px;">
+                <input id="ai-skip-bg" type="checkbox" checked />
+                <span>Skip Background (Subject Only)</span>
+              </label>
+              <div id="ai-status-msg" class="ai-status-msg subtitle"></div>
+            </div>
+          </div>
+
+          <div id="ai-preview-wrap" class="ai-preview-wrap hidden">
+            <div class="ai-preview-cards">
+              <div class="ai-preview-item">
+                <canvas id="ai-pixel-canvas" width="320" height="320"></canvas>
+                <span class="subtitle">Pixel Color-by-Number Preview</span>
+              </div>
+            </div>
+            <div class="create-footer">
+              <button id="btn-ai-reroll" class="btn btn-secondary">🎲 Try Another Version</button>
+              <button id="btn-ai-start-color" class="btn btn-primary">👾 Color This Picture!</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode B: Pixel Grid -->
+        <div id="create-pixel-panel" class="card create-panel hidden">
+          <div class="create-toolbar">
+            <div class="tool-swatches" id="pixel-swatches"></div>
+            <div class="tool-group">
+              <select id="pixel-grid-size">
+                <option value="12">12 × 12</option>
+                <option value="16" selected>16 × 16</option>
+                <option value="24">24 × 24</option>
+              </select>
+              <button id="pixel-eraser" class="btn btn-small btn-secondary">🧽 Eraser</button>
+              <button id="pixel-clear" class="btn btn-small btn-secondary">🗑️ Clear</button>
+            </div>
+          </div>
+          <div class="create-canvas-wrap">
+            <canvas id="pixel-create-canvas" width="480" height="480"></canvas>
+          </div>
+          <div class="create-footer">
+            <input id="pixel-title" type="text" placeholder="Pixel art title" value="My Pixel Art" maxlength="36" />
+            <button id="btn-pixel-to-puzzle" class="btn btn-primary">👾 Play as Color-by-Number</button>
+          </div>
+        </div>
+
+        <!-- Mode C: Doodle -->
+        <div id="create-doodle-panel" class="card create-panel hidden">
+          <div class="create-toolbar">
+            <div class="tool-swatches" id="doodle-swatches"></div>
+            <div class="tool-group">
+              <label>Brush <input id="doodle-size" type="range" min="4" max="36" value="14" /></label>
+              <button id="doodle-eraser" class="btn btn-small btn-secondary">🧽 Eraser</button>
+              <button id="doodle-clear" class="btn btn-small btn-secondary">🗑️ Clear</button>
+            </div>
+          </div>
+          <div class="create-canvas-wrap">
+            <canvas id="doodle-canvas" width="480" height="480"></canvas>
+          </div>
+          <div class="create-footer">
+            <input id="doodle-title" type="text" placeholder="Puzzle title (e.g. My Sketch)" value="My Doodle" maxlength="36" />
+            <button id="btn-doodle-to-puzzle" class="btn btn-primary">✨ Convert to Pixels &amp; Color</button>
+          </div>
+        </div>
+
+        <!-- Mode D: Pattern Generator -->
+        <div id="create-pattern-panel" class="card create-panel hidden">
+          <div class="pattern-controls">
+            <div class="form-group">
+              <label for="pattern-style">Style</label>
+              <select id="pattern-style">
+                <option value="mandala">Mandala Bloom</option>
+                <option value="stainedglass">Stained Glass Mosaic</option>
+                <option value="waves">Geometric Waves</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pattern-palette">Color Theme</label>
+              <select id="pattern-palette">
+                <option value="sunset">Warm Sunset</option>
+                <option value="ocean">Deep Ocean</option>
+                <option value="forest">Botanical Forest</option>
+                <option value="neon">Pop Neon</option>
+              </select>
+            </div>
+            <button id="btn-reroll-pattern" class="btn btn-secondary">🎲 Randomize</button>
+          </div>
+          <div class="create-canvas-wrap">
+            <canvas id="pattern-preview-canvas" width="480" height="480"></canvas>
+          </div>
+          <div class="create-footer">
+            <input id="pattern-title" type="text" value="Custom Mandala" maxlength="36" />
+            <button id="btn-pattern-to-puzzle" class="btn btn-primary">🌀 Color This Pixel Pattern</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. SETTINGS SECTION -->
+      <section id="section-settings" class="view-section">
+        <header class="section-header">
+          <div>
+            <h1>Settings</h1>
+            <p class="subtitle">Customize how coloring feels on your device.</p>
+          </div>
+        </header>
+
+        <div class="settings-list card">
+          <div class="setting-item">
+            <div>
+              <strong>Coloring Tool Mode</strong>
+              <p>Hover to paint just by touching pixels with your mouse, or switch to hold &amp; drag / tap only.</p>
+            </div>
+            <select id="set-tool-mode">
+              <option value="hover">Hover to Color (Move Mouse)</option>
+              <option value="brush">Paint Brush (Hold &amp; Drag)</option>
+              <option value="tap">Tap Only</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Highlight Active Number</strong>
+              <p>Subtly highlight uncolored pixels matching the color number you currently selected.</p>
+            </div>
+            <label class="switch">
+              <input id="set-highlight" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Auto-Jump to Next Number</strong>
+              <p>Automatically switch to the next unfinished color when you finish all pixels for a number.</p>
+            </div>
+            <label class="switch">
+              <input id="set-auto-next" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Mystery Mode</strong>
+              <p>Hide the colored preview button so the image stays a surprise until you color it.</p>
+            </div>
+            <label class="switch">
+              <input id="set-mystery" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Skip Background (Subject Only)</strong>
+              <p>Automatically leave out plain outer background pixels on Camera, Prompt, and Web photos so you only color the main subject.</p>
+            </div>
+            <label class="switch">
+              <input id="set-skip-bg" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Dark Theme</strong>
+              <p>Switch between bright paper mode and sleek studio dark mode.</p>
+            </div>
+            <label class="switch">
+              <input id="set-dark-mode" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Speedrun Timer Mode</strong>
+              <p>Show a live stopwatch while coloring and save your fastest times per grid size (off = chill Zen mode).</p>
+            </div>
+            <label class="switch">
+              <input id="set-speedrun" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Sound Effects</strong>
+              <p>Play soft pops and chimes as you color pixels and finish pictures.</p>
+            </div>
+            <label class="switch">
+              <input id="set-sound" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Sound Pack (10 Themes)</strong>
+              <p>Pick your favorite instrument or arcade vibe while coloring.</p>
+            </div>
+            <div class="btn-group">
+              <select id="set-sound-pack"></select>
+              <button id="btn-test-sound" class="btn btn-small btn-secondary">🔊 Test</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Sound Volume</strong>
+              <p>Slide the dot left for quieter (0% = silent) or right for louder.</p>
+            </div>
+            <div class="volume-control">
+              <span id="set-volume-icon" aria-hidden="true">🔊</span>
+              <input id="set-sound-volume" class="volume-slider" type="range" min="0" max="100" value="70" aria-label="Sound volume" />
+              <span id="set-sound-volume-val" class="volume-pct">70%</span>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Background Ambient Sound</strong>
+              <p>Play cozy synthesized rain or crackling fireplace audio while you color.</p>
+            </div>
+            <select id="set-ambient-mode">
+              <option value="off">🔇 Off</option>
+              <option value="rain">🌧️ Cozy Rain</option>
+              <option value="fireplace">🔥 Fireplace</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Ambient Volume</strong>
+              <p>Adjust rain or fireplace loudness independently from sound effects.</p>
+            </div>
+            <div class="volume-control">
+              <span id="set-ambient-icon" aria-hidden="true">🌧️</span>
+              <input id="set-ambient-volume" class="volume-slider" type="range" min="0" max="100" value="45" aria-label="Ambient volume" />
+              <span id="set-ambient-volume-val" class="volume-pct">45%</span>
+            </div>
+          </div>
+
+          <div class="setting-item bg-setting-item">
+            <div style="width:100%;">
+              <strong>Custom Background (Flags or Any Scene)</strong>
+              <p id="bg-status-text">Type a flag (e.g. turkey flag, usa flag, japan flag) or any scene to put it in the background.</p>
+              <div class="prompt-input-row" style="margin-top:10px;">
+                <input id="set-bg-prompt" type="text" placeholder="Type your background (e.g. turkey flag, usa flag, starry night)..." maxlength="120" />
+                <button id="btn-set-bg" class="btn btn-small btn-primary">✨ Set Background</button>
+                <button id="btn-clear-bg" class="btn btn-small btn-secondary">🧹 Clear</button>
+              </div>
+              <div class="prompt-chips" style="margin-top:8px;">
+                <button class="bg-chip-btn" data-bg="usa flag">🇺🇸 USA Flag</button>
+                <button class="bg-chip-btn" data-bg="turkey flag">🇹🇷 Turkey Flag</button>
+                <button class="bg-chip-btn" data-bg="japan flag">🇯🇵 Japan Flag</button>
+                <button class="bg-chip-btn" data-bg="palestine flag">🇵🇸 Palestine Flag</button>
+                <button class="bg-chip-btn" data-bg="brazil flag">🇧🇷 Brazil Flag</button>
+                <button class="bg-chip-btn" data-bg="uk flag">🇬🇧 UK Flag</button>
+                <button class="bg-chip-btn" data-bg="racing flag">🏁 Racing Flag</button>
+                <button class="bg-chip-btn" data-bg="starry night">🌌 Starry Night</button>
+              </div>
+              <div class="volume-control" style="margin-top:10px;">
+                <span class="subtitle">Visibility:</span>
+                <input id="set-bg-opacity" class="volume-slider" type="range" min="15" max="85" value="42" aria-label="Background visibility" />
+                <span id="set-bg-opacity-val" class="volume-pct">42%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Boss Key Shortcut</strong>
+              <p>Press <kbd>B</kbd> anytime to instantly mute audio and switch to a clean Work Notes screen (press <kbd>B</kbd> again to return).</p>
+            </div>
+            <button id="btn-test-boss" class="btn btn-small btn-secondary">💼 Test Boss Key (B)</button>
+          </div>
+
+          <div class="setting-item">
+            <div>
+              <strong>Nano Banana / Gemini API Key</strong>
+              <p id="api-key-status">Saved locally in your private server .env file (never exposed in browser storage).</p>
+            </div>
+            <div class="btn-group">
+              <input id="set-api-key-input" type="password" placeholder="Paste new API key..." style="width: 190px;" />
+              <button id="btn-save-api-key" class="btn btn-small btn-primary">Save Key</button>
+            </div>
+          </div>
+
+          <div class="setting-item danger-zone">
+            <div>
+              <strong>Reset Saved Data</strong>
+              <p>Clear custom camera/AI pictures, progress, and stats from this browser.</p>
+            </div>
+            <button id="btn-reset-data" class="btn btn-danger">Reset All</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- FULLSCREEN COLORING WORKSPACE -->
+    <div id="coloring-workspace" class="coloring-workspace hidden" aria-hidden="true">
+      <header class="ws-topbar">
+        <button id="ws-back-btn" class="btn btn-small btn-secondary">← Back</button>
+        <div class="ws-title-wrap">
+          <strong id="ws-title">Puzzle</strong>
+          <div class="ws-progress-bar">
+            <div id="ws-progress-fill" class="ws-progress-fill"></div>
+          </div>
+          <span id="ws-progress-text">0%</span>
+          <span id="ws-timer-badge" class="ws-timer-badge hidden">⏱ 00:00.0</span>
+        </div>
+        <div class="ws-actions">
+          <button id="ws-bomb-btn" class="btn btn-small btn-secondary" title="Color Bomb (F): Pop a 7×7 circle! Earn +1 bomb every 4 completed games.">💣 Bomb (0)</button>
+          <button id="ws-hint-btn" class="btn btn-small btn-secondary" title="Find an uncolored pixel">💡 Hint</button>
+          <button id="ws-peek-btn" class="btn btn-small btn-secondary" title="Hold or tap to peek reference">👁️ Peek</button>
+          <button id="ws-replay-btn" class="btn btn-small btn-secondary" title="Watch 5-second Time-Lapse Replay">🎬 Replay</button>
+          <button id="ws-pan-toggle" class="btn btn-small btn-secondary active-toggle" title="Spec &amp; Color: Arrow keys / WASD move view while coloring. Click for Drag-Pan only.">🔍 Spec &amp; Color</button>
+          <button id="ws-zoom-out" class="btn btn-small btn-secondary" title="Make pic smaller (N / -)">−</button>
+          <button id="ws-zoom-in" class="btn btn-small btn-secondary" title="Get closer (M / +)">+</button>
+          <button id="ws-zoom-reset" class="btn btn-small btn-secondary" title="Reset View (0)">⟲</button>
+          <button id="ws-ambient-btn" class="btn btn-small btn-secondary" title="Cycle Ambient Sound: Off → Rain → Fireplace">🌧️ Off</button>
+          <div class="ws-volume-wrap" title="Drag left for quieter, right for louder">
+            <span id="ws-volume-icon" aria-hidden="true">🔊</span>
+            <input id="ws-volume-slider" class="volume-slider compact" type="range" min="0" max="100" value="70" aria-label="Sound volume" />
+          </div>
+          <button id="ws-help-btn" class="btn btn-small btn-secondary" title="Controls &amp; Tutorial">❓</button>
+          <button id="ws-download-btn" class="btn btn-small btn-primary" title="Download PNG">⬇ Save</button>
+        </div>
+      </header>
+
+      <div class="ws-canvas-stage" id="ws-canvas-stage">
+        <canvas id="ws-main-canvas"></canvas>
+        <canvas id="ws-confetti-canvas" class="confetti-layer"></canvas>
+        <div class="ws-spec-hud" id="ws-spec-hud">🔍 Spec &amp; Color · Arrows/WASD move · M closer · N smaller</div>
+        <div id="ws-peek-overlay" class="peek-overlay hidden">
+          <canvas id="ws-peek-canvas"></canvas>
+          <span>Reference Preview</span>
+        </div>
+      </div>
+
+      <footer class="ws-palette-bar">
+        <div id="ws-palette-list" class="ws-palette-list"></div>
+      </footer>
+
+      <!-- Completion Modal -->
+      <div id="ws-complete-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+          <div class="modal-emoji">🎉</div>
+          <h2>Masterpiece Complete!</h2>
+          <p id="ws-complete-subtitle">You colored 100% of the numbered pixels.</p>
+          <div class="modal-actions">
+            <button id="ws-modal-replay" class="btn btn-primary">🎬 Watch 5s Time-Lapse</button>
+            <button id="ws-modal-download" class="btn btn-secondary">⬇ Download Artwork</button>
+            <button id="ws-modal-keep" class="btn btn-secondary">Keep Viewing</button>
+            <button id="ws-modal-home" class="btn btn-accent">Back to Gallery</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5-Second Time-Lapse Replay Modal -->
+  <div id="replay-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="replay-title">
+    <div class="modal-card replay-card">
+      <div class="tutorial-header">
+        <div>
+          <span class="card-badge">5-Second Time-Lapse</span>
+          <h2 id="replay-title">Coloring Replay</h2>
+        </div>
+        <button id="btn-close-replay-x" class="btn btn-small btn-secondary" aria-label="Close replay">✕</button>
+      </div>
+      <div class="replay-stage">
+        <canvas id="replay-canvas" width="420" height="420"></canvas>
+      </div>
+      <div class="replay-bar-row">
+        <div class="ws-progress-bar replay-bar">
+          <div id="replay-progress-fill" class="ws-progress-fill"></div>
+        </div>
+        <span id="replay-time-text" class="subtitle">0.0s / 5.0s</span>
+      </div>
+      <div class="btn-group" style="justify-content:center;">
+        <button id="btn-replay-again" class="btn btn-primary">▶ Replay 5s</button>
+        <button id="btn-replay-video" class="btn btn-secondary">📹 Save Video</button>
+        <button id="btn-close-replay" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PNG Art Frame Export Modal -->
+  <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="export-title">
+    <div class="modal-card export-card">
+      <div class="tutorial-header">
+        <div>
+          <span class="card-badge">Save Artwork</span>
+          <h2 id="export-title">Choose PNG Art Frame 🖼️</h2>
+        </div>
+        <button id="btn-close-export-x" class="btn btn-small btn-secondary" aria-label="Close export">✕</button>
+      </div>
+      <div class="replay-stage">
+        <canvas id="export-preview-canvas" width="420" height="420"></canvas>
+      </div>
+      <div class="frame-picker" id="export-frame-picker">
+        <button class="frame-btn active" data-frame="none">✨ Clean</button>
+        <button class="frame-btn" data-frame="polaroid">📷 Polaroid</button>
+        <button class="frame-btn" data-frame="arcade">🕹️ Arcade</button>
+        <button class="frame-btn" data-frame="gold">🖼️ Gold Frame</button>
+      </div>
+      <div class="btn-group" style="justify-content:center;">
+        <button id="btn-export-download" class="btn btn-primary">⬇ Download PNG</button>
+        <button id="btn-close-export" class="btn btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tutorial Modal -->
+  <div id="tutorial-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+    <div class="modal-card tutorial-card">
+      <div class="tutorial-header">
+        <div>
+          <span class="card-badge">How to Play</span>
+          <h2 id="tutorial-title">Welcome to ChillPix! 🎨</h2>
+        </div>
+        <button id="btn-close-tutorial-x" class="btn btn-small btn-secondary" aria-label="Close tutorial">✕</button>
+      </div>
+
+      <div class="tutorial-body">
+        <div class="tutorial-box highlight-box">
+          <strong>🌟 What's the Point?</strong>
+          <p>To chill out and <strong>have fun whenever you're bored!</strong> Turn anything around you with your camera, type any crazy idea, draw a quick doodle, or pick a starter picture—then watch it come to life pixel by pixel.</p>
+        </div>
+
+        <div class="tutorial-grid">
+          <div class="tutorial-box">
+            <strong>🎨 Coloring &amp; Power-Ups</strong>
+            <ul>
+              <li>Pick a numbered color at the bottom.</li>
+              <li><strong>Just move your mouse</strong> over matching pixels to color them automatically (or hold &amp; drag on touchscreens)!</li>
+              <li><strong>💣 Color Bomb (<kbd>F</kbd>):</strong> Click anywhere to burst-color a 7×7 circle! Earn +1 bomb every 4 completed games.</li>
+              <li><strong>💡 Hint</strong> jumps straight to a missing pixel.</li>
+            </ul>
+          </div>
+
+          <div class="tutorial-box">
+            <strong>🔍 Spec &amp; Color + Stealth Controls</strong>
+            <ul>
+              <li><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — Move your view while coloring (<kbd>Shift</kbd> = faster).</li>
+              <li><kbd>M</kbd> / <kbd>N</kbd> — Zoom in closer / make pic smaller (<kbd>0</kbd> resets).</li>
+              <li><kbd>B</kbd> — <strong>Boss Key:</strong> Instantly hides the screen as Work Notes &amp; mutes all audio!</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="tutorial-box">
+          <strong>📁 The 5 Sections</strong>
+          <p><strong>Home</strong> (continue &amp; stats) · <strong>Camera</strong> (snap or upload any photo) · <strong>Images</strong> (your gallery &amp; starters) · <strong>Create Images</strong> (type a prompt, pixel grid, doodle, or pattern) · <strong>Settings</strong> (theme, sound &amp; helpers).</p>
+        </div>
+      </div>
+
+      <div class="tutorial-footer">
+        <button id="btn-close-tutorial" class="btn btn-primary">Got It — Let's Have Fun! 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boss Key Work Notes Overlay (Press B to toggle) -->
+  <div id="boss-screen" class="boss-screen hidden" aria-hidden="true">
+    <div class="boss-topbar">
+      <div class="boss-doc-title">
+        <strong>Q4 Operations &amp; Weekly Sync Notes</strong>
+        <span>Saved locally · Last edited just now</span>
+      </div>
+      <span class="boss-status-tag">Internal Draft</span>
+    </div>
+    <div class="boss-layout">
+      <aside class="boss-sidebar">
+        <div class="boss-nav-item active">📄 Meeting Notes</div>
+        <div class="boss-nav-item">📊 Sprint Metrics</div>
+        <div class="boss-nav-item">📅 Action Items</div>
+        <div class="boss-nav-item">📁 Archive (2026)</div>
+      </aside>
+      <div class="boss-editor">
+        <h2>Weekly Planning &amp; Follow-Ups</h2>
+        <ul>
+          <li>Review Q4 deliverable timeline and confirm resource allocation with engineering.</li>
+          <li>Finalize vendor checklist before Friday's status sync.</li>
+          <li>Consolidate feedback from client walkthrough and update tracking sheet.</li>
+        </ul>
+        <textarea class="boss-textarea" rows="10" aria-label="Meeting notes draft">Action items:
+- Follow up on infrastructure metrics review
+- Confirm updated milestones for next sprint
+- Prepare summary slide deck for Monday standup</textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Processing Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/backgrounds.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/starters.js"></script>
+  <script src="js/coloring.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
